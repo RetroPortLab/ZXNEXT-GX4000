@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.2: fixed: games now start (0.1 gave no picture at all when a cartridge was loaded).
 - 0.1: the first version. The GX4000's hardware sprites, 4096-colour palette, split screen, soft scrolling, raster interrupts and DMA sound are all in. Not yet tested on a Next.
 
 ## Installing

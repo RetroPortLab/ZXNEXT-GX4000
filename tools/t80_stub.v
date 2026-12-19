@@ -1,8 +1,9 @@
 // The T80 (VHDL) as a black box, for tools/elab_check.py only (slang reads
-// no VHDL; Vivado reads rtl/T80/*.vhd)
+// no VHDL; Vivado reads rtl/T80/*.vhd).  The port names are the VHDL
+// entity's, case and all: Vivado matches them by case.
 module T80pa (
-	input reset_n, input clk, input cen_p, input cen_n, input wait_n, input int_n, input nmi_n, input busrq_n,
-	output m1_n, output mreq_n, output iorq_n, output rd_n, output wr_n, output rfsh_n, output halt_n, output busak_n,
-	output [15:0] a, input [7:0] di, output [7:0] \do , output [211:0] REG, input DIRSet, input [211:0] DIR
+	input RESET_n, input CLK, input CEN_p, input CEN_n, input WAIT_n, input INT_n, input NMI_n, input BUSRQ_n,
+	output M1_n, output MREQ_n, output IORQ_n, output RD_n, output WR_n, output RFSH_n, output HALT_n, output BUSAK_n,
+	input OUT0, output [15:0] A, input [7:0] DI, output [7:0] DO, input R800_mode, output [211:0] REG, input DIRSet, input [211:0] DIR
 );
 endmodule

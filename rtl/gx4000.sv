@@ -68,23 +68,31 @@ wire        phi_en_p, phi_en_n, ready;
 
 T80pa CPU
 (
-	.reset_n(~reset),
-	.clk(clk),
-	.cen_p(phi_en_p),
-	.cen_n(phi_en_n),
-	.a(A),
-	.\do (D),          // (the T80's port "do", a SystemVerilog keyword: escaped)
-	.di(cpu_din),
-	.rd_n(RD_n),
-	.wr_n(WR_n),
-	.iorq_n(IORQ_n),
-	.mreq_n(MREQ_n),
-	.m1_n(M1_n),
-	.rfsh_n(RFSH_n),
-	.busrq_n(1'b1),
-	.int_n(int_n),
-	.nmi_n(1'b1),
-	.wait_n(ready | (IORQ_n & MREQ_n)),
+	// (the VHDL entity's port names, exactly: Vivado matches a SystemVerilog
+	// instance's names to VHDL ports by case, and 0.1's lower-case ones were
+	// all left unconnected: no CPU, no picture)
+	.RESET_n(~reset),
+	.CLK(clk),
+	.CEN_p(phi_en_p),
+	.CEN_n(phi_en_n),
+	.A(A),
+	.DO(D),
+	.DI(cpu_din),
+	.RD_n(RD_n),
+	.WR_n(WR_n),
+	.IORQ_n(IORQ_n),
+	.MREQ_n(MREQ_n),
+	.M1_n(M1_n),
+	.RFSH_n(RFSH_n),
+	.HALT_n(),
+	.BUSAK_n(),
+	.BUSRQ_n(1'b1),
+	.INT_n(int_n),
+	.NMI_n(1'b1),
+	.WAIT_n(ready | (IORQ_n & MREQ_n)),
+	.OUT0(1'b0),
+	.R800_mode(1'b0),
+	.REG(),
 	.DIRSet(1'b0),
 	.DIR(212'd0)
 );

@@ -134,7 +134,11 @@ always @(posedge clk_sys) begin
 		pic_l  <= pic_n;
 		dbg_frame_clks <= fclk; dbg_md_lines <= flines;
 		fclk <= 21'd1; flines <= 0;
-		if (!first) sync_t <= ~sync_t;
+		// (NEXTGX4000 0.2) the output locks only to a frame of a sensible
+		// length (250-330 lines): a console whose CRTC is not set up yet,
+		// or set up oddly, gives frames of any length, and locking to those
+		// moved the output's timing every frame: no signal
+		if (!first && fl_n[31:22] > 10'd250 && fl_n[31:22] < 10'd330) sync_t <= ~sync_t;
 		first <= 0;
 	end
 end
