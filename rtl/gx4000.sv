@@ -50,8 +50,8 @@ wire [15:0] A;
 wire  [7:0] D;
 wire RD_n, WR_n, MREQ_n, IORQ_n, RFSH_n, M1_n;
 
-wire io_rd  = ~(RD_n | IORQ_n);
-wire io_wr  = ~(WR_n | IORQ_n);
+wire io_rd  = ~(RD_n | IORQ_n) & MREQ_n;   // (0.3: not in the T80's first fetch, which has IORQ low too)
+wire io_wr  = ~(WR_n | IORQ_n) & MREQ_n;
 wire mem_rd = ~(RD_n | MREQ_n);
 wire mem_wr = ~(WR_n | MREQ_n);
 
@@ -62,7 +62,12 @@ wire        map_asic, map_rom;
 wire  [4:0] rom_page;
 reg   [7:0] ram_q;
 wire  [7:0] mem_q = asic_dout_en ? asic_dout : map_rom ? rom_q : ram_q;
-wire  [7:0] cpu_din = (io_rd ? (crtc_dout & ppi_dout) : 8'hFF) & ((mem_rd | (~M1_n & ~IORQ_n)) ? mem_q : 8'hFF);
+// (0.3) an interrupt acknowledge is M1 with IORQ and without MREQ: the
+// T80's first fetch after reset has M1, MREQ and IORQ all low, and 0.2 took
+// it for an acknowledge, gave the ASIC's vector as the opcode, and the
+// cartridge's first instruction (its JP to the start) was lost
+wire        int_ack = ~M1_n & ~IORQ_n & MREQ_n;
+wire  [7:0] cpu_din = (io_rd ? (crtc_dout & ppi_dout) : 8'hFF) & ((mem_rd | int_ack) ? mem_q : 8'hFF);
 wire        int_n;
 wire        phi_en_p, phi_en_n, ready;
 
@@ -297,7 +302,7 @@ gx_asic ASIC
 	.mem_wr(mem_wr),
 	.io_wr(io_wr),
 	.m1(~M1_n),
-	.iorq(~IORQ_n),
+	.iorq(~IORQ_n & MREQ_n),
 	.dout(asic_dout),
 	.dout_en(asic_dout_en),
 	.romcfg(romcfg),

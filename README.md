@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.3: games start properly (the first instruction of a cartridge was lost); the picture starts at 720p, as the other cores do (576p 50 Hz is still on the Picture page, but some monitors may not show it).
 - 0.2: fixed: games now start (0.1 gave no picture at all when a cartridge was loaded).
 - 0.1: the first version. The GX4000's hardware sprites, 4096-colour palette, split screen, soft scrolling, raster interrupts and DMA sound are all in. Not yet tested on a Next.
 
@@ -64,7 +65,7 @@ Holding the Next's Reset button for 2 seconds returns to the Next.
 - **Machine**: the border (shown or hidden), the light gun (its crosshair and aim), the analogue joystick, and whether the game pauses while the menu is open.
 - **Controls**: Mega Drive pads, which port is player 1, and the pad buttons' actions.
 - **Keyboard**: the keys for each player and for the console.
-- **Picture**: HDMI as 576p 50 Hz (the GX4000's own speed, and the default), 720p or 480p; the 720p shape and sharp pixels; scanlines; composite blend; the VGA connector (31 kHz or 15 kHz RGB); and the picture's position.
+- **Picture**: HDMI as 720p (the default), 576p 50 Hz (the GX4000's own speed) or 480p; the 720p shape and sharp pixels; scanlines; composite blend; the VGA connector (31 kHz or 15 kHz RGB); and the picture's position.
 - **Sound**: stereo or mono; where the AY's three voices sit (A left, B middle, C right; A left, C middle, B right; or all in the middle); a low-pass filter; HDMI audio on or off.
 - **At start**: start the last game, or this menu.
 

@@ -12,7 +12,7 @@
 #include "input.h"
 #include "fatfs/ff.h"
 
-#define VERSION "NEXTGX4000 0.2"
+#define VERSION "NEXTGX4000 0.3"
 
 // Drives: 0: and 1: are the first FAT32 or exFAT partition of SD0 (the card the
 // Next boots from) and SD1; 2: and 3: are SD0's partitions 2 and 3.
@@ -45,8 +45,8 @@ enum { J_NONE, J_FIRE1, J_FIRE2, J_PAUSE, J_UNUSED4, J_RESET, JOBS };
 // (NEXT7800's layout, Tyke's) A fire 1, B fire 2, Start pause, Z reset
 static const uint8_t job_default[8] = { J_FIRE2, J_NONE, J_RESET, J_NONE, J_NONE, J_FIRE1, J_PAUSE, J_NONE };
 static uint8_t job[8] = { J_FIRE2, J_NONE, J_RESET, J_NONE, J_NONE, J_FIRE1, J_PAUSE, J_NONE };
-static uint8_t hdmi720;          // (a new install starts at 576p 50 Hz: the GX4000 is a 50 Hz machine)
-static uint8_t pal576 = 1;
+static uint8_t hdmi720 = 1;      // a new install starts at 720p (0.3: 0.1-0.2 started at 576p; no signal on the KOORUI once a game ran, likely that)
+static uint8_t pal576;
 static uint8_t aspect43 = 1;     // 720p: 4:3 (896 wide) or 1024
 static uint8_t sharp;            // 720p: whole pixels
 static uint8_t scanlines;
