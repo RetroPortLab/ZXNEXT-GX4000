@@ -103,7 +103,16 @@ module gx4000next_core
 
 	output  [7:0] misc,
 	output [15:0] video_cfg,
-	output [31:0] pos_cfg      // the picture's position (0x32)
+	output [31:0] pos_cfg,     // the picture's position (0x32)
+
+	// (0.4) the frame buffer's SRAM port (video_gx), through slot B
+	input         fb_req,
+	input         fb_we,
+	input  [20:0] fb_addr,
+	input  [15:0] fb_wd,
+	output reg    fb_ack = 0,
+	output reg    fb_rvalid = 0,
+	output [15:0] fb_rdata
 );
 
 assign sram_ce_n = 1'b0;
@@ -520,22 +529,32 @@ assign core_status2 = {21'd0, locked_sys, vid_lines};
 reg  [1:0] ph = 0;
 always @(posedge clk_sys) ph <= ph + 1'd1;
 
-// ---- slot B's request (the host port)
+// ---- slot B's request: the frame buffer (0.4: first), else the host port
 reg         host_pend = 0;
 reg         dl_req_d = 0;
 reg         host_rd = 0;
-reg         b_go = 0, b_we = 0;
+reg         b_go = 0, b_we = 0, b_fb = 0;
 reg  [20:0] b_addr = 0;
 reg  [15:0] b_data = 0;
 reg   [3:0] b_wait = 0;
 wire [15:0] b_q;
 always @(posedge clk_sys) begin
 	dl_req_d <= dl_req_t;
+	fb_ack   <= 0;
 	if (dl_req_t != dl_req_d) begin host_pend <= 1; host_rd <= dl_rd; end
 	if (ph == 2'd3) b_go <= 0;
-	if (ph == 2'd3 && b_wait == 0 && host_pend) begin
+	if (ph == 2'd3 && fb_req && !fb_ack) begin
+		b_go   <= 1;
+		b_fb   <= 1;
+		b_we   <= fb_we;
+		b_addr <= fb_addr;
+		b_data <= fb_wd;
+		fb_ack <= 1;
+	end
+	else if (ph == 2'd3 && b_wait == 0 && host_pend) begin
 		host_pend <= 0;
 		b_go   <= 1;
+		b_fb   <= 0;
 		b_we   <= ~host_rd;
 		b_addr <= dl_addr;
 		b_data <= dl_data;
@@ -549,17 +568,19 @@ always @(posedge clk_sys) begin
 end
 
 // ---- the sequencer
-reg        sa_rd = 0, sb_rd = 0, sb_we = 0;
+reg        sa_rd = 0, sb_rd = 0, sb_we = 0, sb_fb = 0;
 (* IOB = "TRUE" *) reg [15:0] din_r = 0;
 reg [15:0] a_qm = 0, b_qm = 0;
 reg        a_hi = 0, a_hi_q = 0;
 always @(posedge clk_sys) begin
 	din_r <= sram_din;
+	fb_rvalid <= 0;
 	case (ph)
 		2'd3: begin                       // (the edge that begins step 0) slot B starts
 			sram_a    <= b_addr;
 			sb_we     <= b_go & b_we;
-			sb_rd     <= ~(b_go & b_we);
+			sb_rd     <= b_go & ~b_we;
+			sb_fb     <= b_go & b_fb & ~b_we;
 			sram_ub_n <= 1'b0;
 			sram_lb_n <= 1'b0;
 			sram_dout <= b_data;
@@ -574,7 +595,9 @@ always @(posedge clk_sys) begin
 		end
 		2'd2: begin
 			if (sb_rd) b_qm <= din_r;
+			fb_rvalid <= sb_fb;
 			sb_rd <= 0;
+			sb_fb <= 0;
 		end
 	endcase
 	if (ph == 2'd0 && sa_rd) begin a_qm <= din_r; a_hi_q <= a_hi; sa_rd <= 0; end
@@ -591,6 +614,7 @@ reg [7:0] rom_q_r = 0;
 always @(posedge clk_sys) rom_q_r <= a_hi_q ? a_qm[15:8] : a_qm[7:0];
 assign rom_q = rom_q_r;
 assign b_q = b_qm;
+assign fb_rdata = b_qm;
 
 endmodule
 

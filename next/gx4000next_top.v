@@ -96,6 +96,9 @@ wire [15:0] video_cfg;
 wire [31:0] pos_cfg;
 wire clk_sys, clk_pix, clk_ph, clk_vid, clk_vid5, locked, locked_sys;
 wire vid_blank, vid_border;
+wire        fb_req, fb_we, fb_ack, fb_rvalid;
+wire [20:0] fb_addr;
+wire [15:0] fb_wd, fb_rdata;
 // HDMI 720p (video_cfg[14]), but not in 15 kHz RGB mode (misc[1]): the menu
 // is then on the RGB picture, which runs from the 480p clock
 wire sel720 = video_cfg[14] & ~misc[1];
@@ -198,7 +201,14 @@ gx4000next_core core
 	.pcm_ce      (pcm_ce),
 	.misc        (misc),
 	.video_cfg   (video_cfg),
-	.pos_cfg     (pos_cfg)
+	.pos_cfg     (pos_cfg),
+	.fb_req      (fb_req),
+	.fb_we       (fb_we),
+	.fb_addr     (fb_addr),
+	.fb_wd       (fb_wd),
+	.fb_ack      (fb_ack),
+	.fb_rvalid   (fb_rvalid),
+	.fb_rdata    (fb_rdata)
 );
 
 // ------------------------------------------------------------------ video: 480p/720p for HDMI and VGA
@@ -229,6 +239,14 @@ video_gx video
 	.blend    (video_cfg[6]),
 	.border   (vid_border),
 	.pos      (pos_cfg[27:0]),
+	.fb_mode  (video_cfg[9]),
+	.fb_req   (fb_req),
+	.fb_we    (fb_we),
+	.fb_addr  (fb_addr),
+	.fb_wd    (fb_wd),
+	.fb_ack   (fb_ack),
+	.fb_rvalid(fb_rvalid),
+	.fb_rdata (fb_rdata),
 	.pal576   (video_cfg[8]),
 	.io_osd   (io_osd),
 	.io_strobe(io_strobe),

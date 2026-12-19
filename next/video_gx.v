@@ -45,6 +45,17 @@ module video_gx
 	// [6:0] HDMI / VGA left-right, [13:7] up-down, [20:14] 15 kHz RGB
 	// left-right, [27:21] up-down (+ right, + down)
 	input  [27:0] pos,
+	// (0.4) the frame buffer: the output at a standard 60 Hz (480p 858 x 525,
+	// 720p 1650 x 750) from a copy of the console's frames in the SRAM,
+	// instead of keeping step with the console (50 Hz)
+	input         fb_mode,
+	output        fb_req,       // (clk_sys) a word to write or read, held until fb_ack
+	output        fb_we,
+	output [20:0] fb_addr,
+	output [15:0] fb_wd,
+	input         fb_ack,
+	input         fb_rvalid,    // a read's word, in order
+	input  [15:0] fb_rdata,
 
 	// OSD (clk_sys port, from the control CPU)
 	input         io_osd,
@@ -107,7 +118,11 @@ wire  [1:0] lin_new = vstart ? 2'd0 : lin + 2'd1;
 // places and Vivado made it of 1,000 LUTs)
 wire        lb_we = lstart || (ce_pix && inl && !hbl_in && xin != 10'd512);
 wire [10:0] lb_wa = lstart ? {lin_new, 9'd0} : {lin, xin[8:0]};
-always @(posedge clk_sys) if (lb_we) lbuf[lb_wa] <= {r_in, g_in, b_in};
+reg         fbm_s = 0;                 // fb_mode, in clk_sys
+wire        lbw;
+wire [10:0] lbwa;
+wire [17:0] lbwd;
+always @(posedge clk_sys) if (lbw) lbuf[lbwa] <= lbwd;
 always @(posedge clk_sys) begin
 	hs_d  <= hs_in;
 	fclk  <= fclk + 1'd1;
@@ -143,6 +158,77 @@ always @(posedge clk_sys) begin
 	end
 end
 
+// ------------------------------------------------------------------ the frame buffer (clk_sys; 0.4)
+// Three frames in the SRAM, each 512 lines of 512 words (RGB 5-6-5), from
+// word 0x080000 (byte 1 MB; the cartridge is below it).  The console's
+// picture is written into one while the output reads another: at each of
+// the console's frames the one just written becomes the latest, and the
+// output takes the latest at the start of each of its own frames (so a
+// frame is shown once or twice: 50 Hz on 60).  The output asks for the
+// picture lines a little ahead of where it is (fb_cur from clk_vid); each
+// is read into the line buffer (lbuf, its slot the line's number mod 4) in
+// place of the console's own lines, and the output side reads it as before.
+localparam [20:0] FB0 = 21'h080000;
+localparam [9:0]  FB_W = 10'd352;          // words read a line (the picture is at most 347)
+reg  [1:0] fb_wb = 0, fb_lb = 1, fb_rb = 2; // written, latest, read
+wire [1:0] fb_third = 2'd3 - fb_wb - fb_rb;  // (the three are always 0, 1, 2 between them)
+function [20:0] fb_base(input [1:0] b); fb_base = FB0 + {1'b0, b, 18'd0}; endfunction
+// the console's pixels, as they go into lbuf in the ordinary mode
+wire [8:0] px_line = lstart ? (vstart ? 9'd0 : pic_n[8:0]) : pic_n[8:0] - 1'd1;
+wire [8:0] px_x    = lstart ? 9'd0 : xin[8:0];
+wire [1:0] px_buf  = vstart ? fb_third : fb_wb;
+wire       px_we   = fbm_s && lb_we && px_line < 9'd300;
+// a little FIFO of writes (16)
+reg [36:0] wq [0:15];
+reg  [3:0] wq_w = 0, wq_r = 0;
+wire       wq_empty = wq_w == wq_r;
+always @(posedge clk_sys) if (px_we) wq[wq_w] <= {fb_base(px_buf) + {3'd0, px_line, px_x}, r_in[5:1], g_in, b_in[5:1]};
+// the output's position, from clk_vid: the picture line it is on (held
+// steady between toggles), and the start of its frame
+reg  [8:0] fb_cur_v = 0;
+reg        fb_cur_t = 0, fb_fs_t = 0;
+reg  [2:0] cur_ts = 0, fs_ts = 0;
+reg  [8:0] cur_s = 0;
+reg  [8:0] nf = 0;                          // the next line to fetch
+reg  [8:0] fl = 0;                          // the line being fetched
+reg  [9:0] fx = 0, rx = 0;                  // words asked for, words come
+reg        fetching = 0;
+wire       rd_want = fetching && fx != FB_W;
+assign fb_req  = !wq_empty || rd_want;
+assign fb_we   = !wq_empty;
+assign fb_addr = !wq_empty ? wq[wq_r][36:16] : fb_base(fb_rb) + {3'd0, fl, fx[8:0]};
+assign fb_wd   = wq[wq_r][15:0];
+always @(posedge clk_sys) begin
+	fbm_s  <= fb_mode;
+	cur_ts <= {cur_ts[1:0], fb_cur_t};
+	fs_ts  <= {fs_ts[1:0], fb_fs_t};
+	if (cur_ts[2] ^ cur_ts[1]) cur_s <= fb_cur_v;
+	if (px_we) wq_w <= wq_w + 1'd1;
+	if (vstart && fbm_s) begin fb_lb <= fb_wb; fb_wb <= fb_third; end
+	if (fb_ack) begin
+		if (!wq_empty) wq_r <= wq_r + 1'd1;
+		else fx <= fx + 1'd1;
+	end
+	if (fb_rvalid) begin
+		rx <= rx + 1'd1;
+		if (rx == FB_W - 1'd1) fetching <= 0;
+	end
+	if (fs_ts[2] ^ fs_ts[1]) begin               // the output's frame starts: the latest frame, from its top
+		fb_rb <= fb_lb;
+		nf <= 0;
+	end
+	else if (!fetching && nf <= cur_s + 9'd2 && nf < 9'd300) begin
+		fl <= nf; nf <= nf + 1'd1;
+		fx <= 0; rx <= 0;
+		fetching <= 1;
+	end
+	if (!fbm_s) fetching <= 0;
+end
+// (5-6-5 back to 6 bits a channel)
+assign lbw  = fbm_s ? fb_rvalid : lb_we;
+assign lbwa = fbm_s ? {fl[1:0], rx[8:0]} : lb_wa;
+assign lbwd = fbm_s ? {fb_rdata[15:11], fb_rdata[15], fb_rdata[10:5], fb_rdata[4:0], fb_rdata[4]} : {r_in, g_in, b_in};
+
 // ------------------------------------------------------------------ output timing (clk_vid)
 // (SNESNext 0.16's scheme.)  Every line has one length, 858 clocks at 480p
 // (exactly half a console line: clocks_md.v) or 1573 at 720p (a third), and
@@ -159,9 +245,11 @@ wire [10:0] H_ACT = m720 ? 11'd1280 : 11'd720;
 // lines (288 console lines), 858-clock lines (CEA's 864, 0.7 % off: the
 // console's line is two of them), syncs at CEA's places.
 reg         m576 = 0;
-wire [10:0] H_SS  = m720 ? 11'd1328 : m576 ? 11'd732 : 11'd736;
-wire [10:0] H_SE  = m720 ? 11'd1368 : m576 ? 11'd796 : 11'd798;
-wire [10:0] H_TOT = m720 ? 11'd1573 : 11'd858;
+reg         fbm_v = 0;                // (0.4) the frame buffer: standard 60 Hz timing
+reg   [1:0] fbm_vs = 0;
+wire [10:0] H_SS  = m720 ? (fbm_v ? 11'd1390 : 11'd1328) : m576 ? 11'd732 : 11'd736;
+wire [10:0] H_SE  = m720 ? (fbm_v ? 11'd1430 : 11'd1368) : m576 ? 11'd796 : 11'd798;
+wire [10:0] H_TOT = m720 ? (fbm_v ? 11'd1650 : 11'd1573) : 11'd858;
 wire [9:0]  V_ACT = m720 ? 10'd720  : m576 ? 10'd576 : 10'd480;
 wire [9:0]  V_SS  = m720 ? 10'd725  : m576 ? 10'd581 : 10'd489;
 wire [9:0]  V_SE  = m720 ? 10'd730  : m576 ? 10'd586 : 10'd495;
@@ -174,7 +262,7 @@ reg  [9:0] n_cur = 10'd262;           // console lines in the coming frame
 // (v_tot follows the mode at once: with no game running there is no lock to
 // set it, and a 480p count at 720p never reaches the picture's end or the
 // vsync: 0.12's first build showed no picture in 720p before a game ran)
-wire [9:0] v_tot = m720 ? n_cur + {n_cur[8:0], 1'b0} : {n_cur[8:0], 1'b0};
+wire [9:0] v_tot = fbm_v ? (m720 ? 10'd750 : 10'd525) : m720 ? n_cur + {n_cur[8:0], 1'b0} : {n_cur[8:0], 1'b0};
 reg  [2:0] sync_s = 0;
 reg [10:0] m_out = 0;
 reg [10:0] h_len = 11'd858;           // this line
@@ -230,7 +318,9 @@ wire [9:0] k      = m720 ? 10'd3 : 10'd2;
 always @(posedge clk_vid) begin
 	m720_s   <= {m720_s[0], mode720};
 	m720     <= m720_s[1];
-	m576     <= !m720 && !rgb15k && pal576 && n_cur > 10'd280;
+	fbm_vs   <= {fbm_vs[0], fb_mode & ~rgb15k};
+	fbm_v    <= fbm_vs[1];
+	m576     <= !m720 && !rgb15k && pal576 && n_cur > 10'd280 && !fbm_v;
 	sync_s   <= {sync_s[1:0], sync_t};
 	t_nom    <= v_tot * H_TOT;
 
@@ -260,7 +350,7 @@ always @(posedge clk_vid) begin
 		nl = (v >= v_tot - 1'd1) ? 10'd0 : v + 1'd1;
 		h <= 0;
 		v <= nl;
-		h_len <= (nl == ADJ_LINE) ? H_TOT + {{3{adj[7]}}, adj} : H_TOT;
+		h_len <= (nl == ADJ_LINE && !fbm_v) ? H_TOT + {{3{adj[7]}}, adj} : H_TOT;
 	end
 	else h <= h + 1'd1;
 	if (h == h_len - 1'd1) m_out <= m_out + 1'd1;
@@ -275,8 +365,10 @@ always @(posedge clk_vid) begin
 		dbg_lock_v <= v; dbg_out_lines <= m_out; m_out <= 0;
 		// normally v and h are already right here; only a change of frame
 		// length (or the start) moves them (v: the next clock)
-		if (h > 11'd7 || h < 11'd1) h <= 11'd4;
-		dv_phase <= 2'd3;                  // start the sum next clock
+		if (!fbm_v) begin
+			if (h > 11'd7 || h < 11'd1) h <= 11'd4;
+			dv_phase <= 2'd3;              // start the sum next clock
+		end
 	end
 	else if (dv_phase == 2'd3) begin
 		// the coming frame is of field fc_s: its last length, else the one
@@ -318,6 +410,19 @@ end
 wire [10:0] src_s = {1'b0, vq} - {top[9], top};          // signed: < 0 above the picture
 wire        src_in = !src_s[10] && src_s[9:0] < picl_s;
 wire  [1:0] src_line = src_s[1:0];
+// (0.4) to the frame buffer's fetcher: the picture line the output is on
+// (0 above the picture and in the vertical blanking), and its frame start
+// (the blanking's start: the next frame's first lines are fetched in it)
+reg [9:0] v_fs = 0;
+always @(posedge clk_vid) begin
+	v_fs <= v;
+	if (v != v_fs && v == V_ACT) fb_fs_t <= ~fb_fs_t;
+	if (h == 11'd0) begin : pub
+		reg [8:0] c;
+		c = (src_s[10] || v >= V_ACT) ? 9'd0 : src_s[8:0];
+		if (c != fb_cur_v) begin fb_cur_v <= c; fb_cur_t <= ~fb_cur_t; end
+	end
+end
 
 // the pixel: a step of NX/DENX source pixels per output pixel from x = X0,
 // SKIP source pixels in (a picture wider than the screen is cropped evenly).
