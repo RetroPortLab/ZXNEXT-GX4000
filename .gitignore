@@ -1,0 +1,9 @@
+vivado/build/
+release/
+fw/build/
+_to_delete/
+.Xil/
+*.jou
+*.log
+# BIOS images: never in the repository
+*.rom

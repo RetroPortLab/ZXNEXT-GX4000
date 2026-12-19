@@ -1,0 +1,76 @@
+# ZXNEXT-GX4000
+
+The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
+
+## What's new
+
+- 0.1: the first version. The GX4000's hardware sprites, 4096-colour palette, split screen, soft scrolling, raster interrupts and DMA sound are all in. Not yet tested on a Next.
+
+## Installing
+
+Copy the zip's folders to the root of your Next's SD card:
+- `machines/gx4000/` holds the core (`core3.bit`, `core.cfg`, `core.nxi`).
+- `gx4000/` is for your cartridges.
+
+Then choose **GX4000** from the Next's cores menu.
+
+## SD card files
+
+Put your cartridges in `/gx4000` as `.cpr` files (subfolders are fine). The core keeps its settings there too, in `nextgx4000.cfg`.
+
+## Controls
+
+Mega Drive pads are on by default. To use Atari-style sticks, turn **Controls > Mega Drive pads** off.
+
+Default buttons:
+
+| Pad button | Action |
+|---|---|
+| A | Fire 1 |
+| B | Fire 2 |
+| Start | Pause |
+| Z | Reset |
+| C, X, Y, Mode | nothing (give them an action on the Controls page) |
+
+To give an action a different button, open **Controls**, choose the action, press Enter, then press the pad button you want. **Default buttons** puts them all back.
+
+**Light gun** (the Trojan Light Phazer, for Skeet Shoot and The Enforcer): turn on **Machine > Light gun**, aim with a PS/2 mouse and fire with its left button.
+
+**Analogue joystick:** turn on **Machine > Analogue joystick**. Player 1's d-pad, or a PS/2 mouse, then drives it.
+
+**Keyboard:** both players can play on the keyboard, and every key can be changed on the menu's **Keyboard** page. The keys to start with:
+
+| Action | Player 1 | Player 2 |
+|---|---|---|
+| Up, down, left, right | Cursor keys | W, S, A, D |
+| Fire 1 | Space | Left Ctrl |
+| Fire 2 | Left Alt | Left Shift |
+
+| Key | Action |
+|---|---|
+| F2 | Reset |
+| F3 | Pause |
+| F6 | Pause and unpause the game |
+
+**Opening the menu:** press F12, the Next's Drive button, Extend + Enter, or Start + Z on a 6-button Mega Drive pad.
+
+Holding the Next's Reset button for 2 seconds returns to the Next.
+
+## The menu
+
+- **Cartridge**: choose a game.
+- **Reset the console**: starts the game again.
+- **Machine**: the border (shown or hidden), the light gun (its crosshair and aim), the analogue joystick, and whether the game pauses while the menu is open.
+- **Controls**: Mega Drive pads, which port is player 1, and the pad buttons' actions.
+- **Keyboard**: the keys for each player and for the console.
+- **Picture**: HDMI as 576p 50 Hz (the GX4000's own speed, and the default), 720p or 480p; the 720p shape and sharp pixels; scanlines; composite blend; the VGA connector (31 kHz or 15 kHz RGB); and the picture's position.
+- **Sound**: stereo or mono; where the AY's three voices sit (A left, B middle, C right; A left, C middle, B right; or all in the middle); a low-pass filter; HDMI audio on or off.
+- **At start**: start the last game, or this menu.
+
+## Credits
+
+- Core for the Next, and its Plus ASIC: Tyke (Retro Port Lab).
+- Amstrad CPC parts (Z80, CRTC, gate array, AY, PPI): MiSTer's Amstrad core by Sorgelig and Gyorgy Szombathelyi (gyurco), from CoreAmstrad by Renaud Hélias, with the T80 by Daniel Wallner. GPL.
+- Gate array after Gerald's 40010 schematics.
+- The Plus ASIC follows the CPCWiki "Arnold V Specs Revised".
+- Cores-screen picture: from a photo of the GX4000 by Evan-Amos (Wikimedia Commons, public domain).
