@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.5: No Exit, Pro Tennis Tour and Switchblade now start (they stopped at a black screen).
 - 0.4: new **Picture > Rate** option: 60 Hz through a frame buffer, for monitors that won't show the GX4000's 50 Hz. The default is still 50 Hz, in step with the console.
 - 0.3: games start properly (the first instruction of a cartridge was lost); the picture starts at 720p, as the other cores do (576p 50 Hz is still on the Picture page, but some monitors may not show it).
 - 0.2: fixed: games now start (0.1 gave no picture at all when a cartridge was loaded).

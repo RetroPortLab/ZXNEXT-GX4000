@@ -208,7 +208,10 @@ always @(posedge clk) begin
 	else begin
 		if (ink_en) inksel <= D[4:0];
 		if (reset) border <= 5'b10000; else if (border_en) border <= D[4:0];
-		if (reset) {hromen, lromen, mode1, mode0} <= 0;
+		// (NEXTGX4000 0.5) the upper ROM starts off: the stack is at the top
+		// of RAM after a reset, and No Exit calls before it sets RMR or SP;
+		// with the upper ROM on, its return address read back the cartridge
+		if (reset) {hromen, lromen, mode1, mode0} <= 4'b1000;
 		else if (ctrl_en) {hromen, lromen, mode1, mode0} <= D[3:0];
 	end
 end

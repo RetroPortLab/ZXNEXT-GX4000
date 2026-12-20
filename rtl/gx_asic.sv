@@ -114,6 +114,9 @@ always @(posedge clk) begin
 	else if (crtc_sel_wr) begin
 		lk_prev <= D;
 		if (lk_st >= 5'd2 && lk_st <= 5'd14 && D == seq_byte(lk_st[3:0] - 4'd2)) lk_st <= lk_st + 1'd1;
+		// (0.5) more zeros before the FF keep the sequence going (Switchblade
+		// sends FF 00 00 FF 77 ...)
+		else if (lk_st == 5'd2 && D == 8'h00) lk_st <= 5'd2;
 		else if (lk_st == 5'd15) begin
 			if (D == 8'hCD) lk_st <= 5'd16;
 			else begin unl <= 0; lk_st <= D != 0 ? 5'd1 : 5'd0; end
@@ -252,7 +255,10 @@ wire       dma_reg_wr = asic_wr & regs_hi & reg_blk == 2'd3 & A[9:4] == 6'd0;
 // reads
 wire [6:0] dsel = A[6:0];
 always @(posedge clk) begin
-	if (ack) dout <= {ivr[7:3], ack_src, 1'b0};
+	// (0.5) the vector only for the ASIC's own interrupts; the gate array's
+	// leaves the bus floating (FF: RST 38 in IM 0, as Pro Tennis Tour runs
+	// before it sets IM 1; 0.4 gave 06, an LD B,n)
+	if (ack) dout <= ack_asic ? {ivr[7:3], ack_src, 1'b0} : 8'hFF;
 	else if (spr_cpu) dout <= {4'h0, spr_q_cpu};
 	else if (regs_hi) begin
 		case (reg_blk)
@@ -273,6 +279,7 @@ end
 // (the vector, IM 2: [2:1] 00 DMA channel 2, 01 channel 1, 10 channel 0,
 // 11 the raster interrupt; the raster first, then 2, 1, 0)
 reg  [1:0] ack_src = 2'd3;
+reg        ack_asic = 0;
 assign dout_en = ack | (mem_rd & map_asic);
 
 // ------------------------------------------------------------------ the line: counters, raster interrupt, split
@@ -307,7 +314,10 @@ end
 
 // ------------------------------------------------------------------ interrupts and their acknowledge
 always @(posedge clk) begin
-	if (ack_p) ack_src <= rast_int ? 2'd3 : dma_int[2] ? 2'd0 : dma_int[1] ? 2'd1 : dma_int[0] ? 2'd2 : 2'd3;
+	if (ack_p) begin
+		ack_src  <= rast_int ? 2'd3 : dma_int[2] ? 2'd0 : dma_int[1] ? 2'd1 : dma_int[0] ? 2'd2 : 2'd3;
+		ack_asic <= rast_int | |dma_int;
+	end
 end
 assign int_n = ~(rast_int | |dma_int) & (pri == 0 ? ga_int_n : 1'b1);
 
