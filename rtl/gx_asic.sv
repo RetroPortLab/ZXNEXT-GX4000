@@ -148,9 +148,9 @@ wire       lo_rom  = ~romcfg[0] & lo_here;
 wire       hi_rom  = ~romcfg[1] & A[15:14] == 2'd3;
 assign map_asic = rmr2[4:3] == 2'd3 && A[15:14] == 2'd1;
 assign map_rom  = ~map_asic & (lo_rom | hi_rom);
-// (the Plus's upper ROM: 0 and 7 the disc page, physical 3; other values
-// below 128 the BASIC page, 1; 128-255 the cartridge's pages 0-31)
-wire [4:0] hi_page = romsel[7] ? romsel[4:0] : (romsel == 8'd0 || romsel == 8'd7) ? 5'd3 : 5'd1;
+// (the GX4000's upper ROM: any value below 128 gives page 1, as the GX4000
+// has no disc page 3; 128-255 the cartridge's pages 0-31)
+wire [4:0] hi_page = romsel[7] ? romsel[4:0] : 5'd1;
 assign rom_page = lo_rom ? {2'b00, rmr2[2:0]} : hi_page;
 
 // ------------------------------------------------------------------ the register page

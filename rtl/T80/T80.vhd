@@ -411,7 +411,7 @@ begin
 			Fp <= (others => '1');
 			I <= (others => '0');
 			R <= (others => '0');
-			SP <= (others => '1');
+			SP <= x"C000"; -- NEXTGX4000: a stack in RAM at power-on (No Exit calls before setting SP)
 			Alternate <= '0';
 
 			Read_To_Reg_r <= "00000";
