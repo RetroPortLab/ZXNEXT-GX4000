@@ -365,6 +365,10 @@ wire gun_trigger;
 wire [5:0] cj1 = {joy0[5] | (gun_en & gun_trigger), joy0[4], joy0[0], joy0[1], joy0[2], joy0[3]};
 wire [5:0] cj2 = {joy1[5], joy1[4], joy1[0], joy1[1], joy1[2], joy1[3]};
 
+// (0.6) the CPC's keyboard, from the keys the firmware sends (0x20)
+wire [79:0] cpc_key_m;
+cpc_keys cpc_kb (.clk(clk_sys), .reset(reset), .key(ps2_key), .keys(cpc_key_m));
+
 gx4000 console
 (
 	.clk      (clk_sys),
@@ -372,6 +376,7 @@ gx4000 console
 	.reset    (core_reset),
 	.joy1     (analog_en ? {cj1[5:4], 4'd0} : cj1),
 	.joy2     (cj2),
+	.keys     (cpc_key_m),
 	.adc      (adc),
 	.lpen     (gun_en & lpen),
 	.rom_a    (rom_a),

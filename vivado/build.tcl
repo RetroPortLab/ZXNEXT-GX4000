@@ -50,7 +50,7 @@ read_vhdl [list $rtl/T80/T80_Pack.vhd $rtl/T80/T80_ALU.vhd $rtl/T80/T80_MCode.vh
 read_verilog -sv [list \
 	$rtl/GA40010/rslatch.v $rtl/GA40010/casgen_sync.v $rtl/GA40010/syncgen_sync.v $rtl/GA40010/video.sv $rtl/GA40010/ga40010.sv \
 	$rtl/UM6845R.v $rtl/YM2149.sv $rtl/i8255.v $rtl/crt_filter.v $rtl/lightgun.sv \
-	$rtl/gx_asic.sv $rtl/gx4000.sv ]
+	$rtl/gx_asic.sv $rtl/cpc_keys.sv $rtl/gx4000.sv ]
 # ---- the Next side
 read_verilog [list \
 	$root/next/gx4000next_top.v \

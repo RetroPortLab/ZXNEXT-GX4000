@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.6: the flickering lines at the top of the picture are gone (at 720p, 576p and 480p, 50 Hz). The keyboard now works as the CPC's keyboard, for games that ask for keys (see Keyboard below).
 - 0.5: No Exit, Pro Tennis Tour and Switchblade now start (they stopped at a black screen).
 - 0.4: new **Picture > Rate** option: 60 Hz through a frame buffer, for monitors that won't show the GX4000's 50 Hz. The default is still 50 Hz, in step with the console.
 - 0.3: games start properly (the first instruction of a cartridge was lost); the picture starts at 720p, as the other cores do (576p 50 Hz is still on the Picture page, but some monitors may not show it).
@@ -49,6 +50,8 @@ To give an action a different button, open **Controls**, choose the action, pres
 | Up, down, left, right | Cursor keys | W, S, A, D |
 | Fire 1 | Space | Left Ctrl |
 | Fire 2 | Left Alt | Left Shift |
+
+**The CPC's keys:** for games that ask you to press a key (a number to choose, Space, Enter and so on), the keyboard is also the CPC's keyboard, laid out as a PC's: letters, numbers, Space, Enter, the cursor keys, Esc, Tab, Shift, Ctrl, Caps Lock and Backspace (the CPC's Del). Alt is Copy, Delete is Clr, and the keypad's 0-9, `.` and Enter are the CPC's f0-f9, f. and small Enter. On the Next's own keyboard: Caps Shift is Shift, Symbol Shift is Ctrl, Edit is Esc, and Delete is Del. The player keys above press their CPC keys too.
 
 | Key | Action |
 |---|---|

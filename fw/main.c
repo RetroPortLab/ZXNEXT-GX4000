@@ -12,7 +12,7 @@
 #include "input.h"
 #include "fatfs/ff.h"
 
-#define VERSION "NEXTGX4000 0.5"
+#define VERSION "NEXTGX4000 0.6"
 
 // Drives: 0: and 1: are the first FAT32 or exFAT partition of SD0 (the card the
 // Next boots from) and SD1; 2: and 3: are SD0's partitions 2 and 3.

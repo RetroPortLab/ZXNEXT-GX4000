@@ -11,6 +11,7 @@ rtl/i8255.v
 rtl/crt_filter.v
 rtl/lightgun.sv
 rtl/gx_asic.sv
+rtl/cpc_keys.sv
 rtl/gx4000.sv
 next/gx4000next_top.v
 next/gx4000next_core.v

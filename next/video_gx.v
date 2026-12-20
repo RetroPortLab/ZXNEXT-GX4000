@@ -280,7 +280,7 @@ initial begin tf[0] = 0; tf[1] = 0; tn[0] = 0; tn[1] = 0; end
 
 // T = (F x NUM + carry) / DEN output clocks for the coming frame (restoring
 // division, one bit per clock), then adj = T - v_tot x H_TOT.  NUM / DEN:
-// (the ratios: clk_vid / clk_sys, below)
+// (the ratio clk_vid / clk_sys, below)
 reg  [5:0] dv_step = 0;
 reg  [1:0] dv_phase = 0;              // 0 idle, 1 dividing, 3 start
 reg [32:0] dv_num = 0, dv_rem = 0;
@@ -288,9 +288,15 @@ reg [32:0] dv_q = 0;
 reg [32:0] dv_den = 0;
 reg [12:0] carry = 0;                 // remainder of the division, carried on
 reg [20:0] t_nom = 0;                 // v_tot x H_TOT (quasi-static)
-// 480p 1716/4096 = 429/1024; 720p 4719/4096
-wire [12:0] NUM = m720 ? 13'd4719 : 13'd429;
-wire [12:0] DEN = m720 ? 13'd4096 : 13'd1024;
+// (NEXTGX4000 0.6) the clocks' true ratios: clk_sys is 27 MHz x 401 / 168
+// (clocks_gx.v), so 720p's 74.25 MHz (27 x 11 / 4) is 462 / 401 of it and
+// 480p's 27 MHz 168 / 401.  0.5 and before used 4719 / 4096 and 429 / 1024
+// (a console line exactly 3 x 1573 or 2 x 858 output clocks), which is
+// 1.5 in 100,000 out: the frame drifted about 22 clocks a frame, so every
+// frame's lock moved h on an output line near the top of the picture, a
+// short line there that made the monitor's top lines flicker
+wire [12:0] NUM = m720 ? 13'd462 : 13'd168;
+wire [12:0] DEN = 13'd401;
 wire [33:0] dv_try = {dv_rem[31:0], dv_num[32]} - {1'b0, dv_den};
 
 // output line 0 shows console picture line -top (top = 8 in 224-line mode,

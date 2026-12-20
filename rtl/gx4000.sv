@@ -23,6 +23,7 @@ module gx4000
 	// pads: [0] up [1] down [2] left [3] right [4] fire 1 [5] fire 2
 	input   [5:0] joy1,
 	input   [5:0] joy2,
+	input  [79:0] keys,          // (0.6) the CPC's keyboard matrix, 1 pressed (cpc_keys.sv)
 	input  [47:0] adc,           // the analogue port, 8 x 6 bits
 	input         lpen,          // the light gun's sensor
 
@@ -400,7 +401,9 @@ YM2149 PSG
 // (joystick 1): bit 0 up, 1 down, 2 left, 3 right, 4 fire 2, 5 fire 1;
 // a pressed one is 0
 wire [3:0] row = portC[3:0];
-assign kbd_out = row == 4'd9 ? ~{2'b00, joy1[4], joy1[5], joy1[3], joy1[2], joy1[1], joy1[0]} :
-                 row == 4'd6 ? ~{2'b00, joy2[4], joy2[5], joy2[3], joy2[2], joy2[1], joy2[0]} : 8'hFF;
+// (0.6) and the keyboard's keys on every row (row 9 bit 7: Del)
+wire [7:0] krow = row <= 4'd9 ? keys[{row[3:0], 3'd0} +: 8] : 8'h00;
+assign kbd_out = ~krow & (row == 4'd9 ? ~{2'b00, joy1[4], joy1[5], joy1[3], joy1[2], joy1[1], joy1[0]} :
+                          row == 4'd6 ? ~{2'b00, joy2[4], joy2[5], joy2[3], joy2[2], joy2[1], joy2[0]} : 8'hFF);
 
 endmodule
