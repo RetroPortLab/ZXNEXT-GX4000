@@ -83,7 +83,8 @@ module gx_asic
 	output reg  [7:0] psg_data = 0,
 
 	// the analogue port: 8 x 6 bits (ADC0 = [5:0])
-	input      [47:0] adc
+	input      [47:0] adc,
+	input             im2          // (0.9) the Z80 is in IM 2
 );
 
 // ------------------------------------------------------------------ bus strobes
@@ -258,7 +259,13 @@ always @(posedge clk) begin
 	// (0.5) the vector only for the ASIC's own interrupts; the gate array's
 	// leaves the bus floating (FF: RST 38 in IM 0, as Pro Tennis Tour runs
 	// before it sets IM 1; 0.4 gave 06, an LD B,n)
-	if (ack) dout <= ack_asic ? {ivr[7:3], ack_src, 1'b0} : 8'hFF;
+	// (0.9) in IM 2 the vector for every interrupt, the gate array's too:
+	// it is part of the raster interrupt (bits 2-1 = 11), as the Arnold V
+	// specs and CPCWiki's "Plus Vectored Interrupt Bug" say; 0.5 gave FF
+	// for the gate array's, so an IM 2 game (Sonic, Robocop 2's title)
+	// jumped through the wrong word.  In IM 0 / IM 1: FF (RST 38), which
+	// Pro Tennis Tour (IM 0) needs.
+	if (ack) dout <= im2 ? {ivr[7:3], ack_src, 1'b0} : 8'hFF;
 	else if (spr_cpu) dout <= {4'h0, spr_q_cpu};
 	else if (regs_hi) begin
 		case (reg_blk)
@@ -279,7 +286,6 @@ end
 // (the vector, IM 2: [2:1] 00 DMA channel 2, 01 channel 1, 10 channel 0,
 // 11 the raster interrupt; the raster first, then 2, 1, 0)
 reg  [1:0] ack_src = 2'd3;
-reg        ack_asic = 0;
 assign dout_en = ack | (mem_rd & map_asic);
 
 // ------------------------------------------------------------------ the line: counters, raster interrupt, split
@@ -316,7 +322,6 @@ end
 always @(posedge clk) begin
 	if (ack_p) begin
 		ack_src  <= rast_int ? 2'd3 : dma_int[2] ? 2'd0 : dma_int[1] ? 2'd1 : dma_int[0] ? 2'd2 : 2'd3;
-		ack_asic <= rast_int | |dma_int;
 	end
 end
 assign int_n = ~(rast_int | |dma_int) & (pri == 0 ? ga_int_n : 1'b1);

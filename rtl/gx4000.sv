@@ -68,6 +68,10 @@ wire  [7:0] mem_q = asic_dout_en ? asic_dout : map_rom ? rom_q : ram_q;
 // it for an acknowledge, gave the ASIC's vector as the opcode, and the
 // cartridge's first instruction (its JP to the start) was lost
 wire        int_ack = ~M1_n & ~IORQ_n & MREQ_n;
+// (0.9) the Z80's interrupt mode (T80's REG[209:208], IStatus: 10 = IM 2):
+// the ASIC puts its vector on the bus only in IM 2 (below)
+wire [211:0] cpu_reg;
+wire        cpu_im2 = cpu_reg[209:208] == 2'b10;
 wire  [7:0] cpu_din = (io_rd ? (crtc_dout & ppi_dout) : 8'hFF) & ((mem_rd | int_ack) ? mem_q : 8'hFF);
 wire        int_n;
 wire        phi_en_p, phi_en_n, ready;
@@ -98,7 +102,7 @@ T80pa CPU
 	.WAIT_n(ready | (IORQ_n & MREQ_n)),
 	.OUT0(1'b0),
 	.R800_mode(1'b0),
-	.REG(),
+	.REG(cpu_reg),
 	.DIRSet(1'b0),
 	.DIR(212'd0)
 );
@@ -337,7 +341,8 @@ gx_asic ASIC
 	.psg_we(psg_we),
 	.psg_reg(psg_reg),
 	.psg_data(psg_data),
-	.adc(adc)
+	.adc(adc),
+	.im2(cpu_im2)
 );
 assign unlocked = unl;
 assign rom_a    = {rom_page, A[13:0]};

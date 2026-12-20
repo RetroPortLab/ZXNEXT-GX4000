@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.9: Robocop 2 now shows its title screen, and Sonic the Hedgehog starts its intro instead of the service menu: the console read every button as held after some games' music.
 - 0.8: ready for core updates: the core now carries its version number where the Next's firmware can read it. With a future Next firmware update the Next can tell when the core on your SD card is newer than the installed one and offer to update it. The cores-screen picture is tidier too: no white patch inside the pad's cable.
 - 0.7: the Next's keyboard now works the Spectrum's way (as on NEXTAmiga), so the N-Go's keyboard, or any keyboard with only the Spectrum's 40 keys, can type everything; see Keyboard below. The old way is **Keyboard > Next keyboard: CPC**. Also fixed: the line of odd colours down the left edge with **Composite blend** on, and the flickering lines at the top with **Rate: 60 Hz**.
 - 0.6: the flickering lines at the top of the picture are gone (at 720p, 576p and 480p, 50 Hz). The keyboard now works as the CPC's keyboard, for games that ask for keys (see Keyboard below).

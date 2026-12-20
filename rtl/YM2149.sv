@@ -130,7 +130,13 @@ always_comb begin
 			11: dout = ymreg[11];
 			12: dout = ymreg[12];
 			13: dout = ymreg[13][3:0];
-			14: dout = ymreg[7][6] ? ymreg[14] & IOA_in : IOA_in;
+			// (NEXTGX4000 0.9) port A always reads its pins (the keyboard and
+			// pads), whatever the mixer's direction bit: music that writes
+			// the mixer as FF (Sonic's, by DMA) set port A to output, and
+			// with register 14 at 0 every key and button read as pressed,
+			// so Sonic went to its service menu and Robocop 2 skipped its
+			// title, as on no real GX4000
+			14: dout = IOA_in;
 			15: dout = ymreg[7][7] ? ymreg[15] & IOA_in : IOB_in;
 		endcase
 	end
