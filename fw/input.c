@@ -308,9 +308,9 @@ static void ps2_byte(int ch, uint8_t b)
 //   row5 P O I U Y  | . ,
 //   row6 EN L K J H | RIGHT DELETE
 //   row7 SP SS M N B| DOWN LEFT
-// As PS/2 set 2 codes (0x100: E0).  CAPS SHIFT is Shift, SYMBOL SHIFT
-// CTRL, GRAPH FUNCT (Alt), INV VIDEO and TRUE VIDEO - and =, EDIT ESC,
-// BREAK the Oric's NMI (F10).  EXTEND + ENTER opens the menu; EXTEND with a
+// As PS/2 set 2 codes (0x100: E0), for the CPC way (below).  CAPS SHIFT is
+// Shift, SYMBOL SHIFT Control, GRAPH Copy (Alt), INV VIDEO and TRUE VIDEO
+// - and =, EDIT Esc, BREAK F10 (nothing).  EXTEND + ENTER opens the menu; EXTEND with a
 // letter gives the symbols the Next's keyboard has no keys for (below).
 #define K(r,c) ((r)*7+(c))
 static const uint16_t memb_map[56] = {
@@ -337,9 +337,197 @@ static uint16_t memb_ext(int i)
 
 static uint32_t memb_prev[2];
 static uint16_t memb_sent[56];          // the code sent for each key while held (0 none)
+static uint8_t memb_shifted[56];        // (the Spectrum's way) a Shift was added for this key
 
 static int bit_(const uint32_t *m, int i) { return (m[i >> 5] >> (i & 31)) & 1; }
 static int ones_(uint32_t t) { int n = 0; for (; t; t &= t - 1) n++; return n; }
+
+// ---- the Spectrum's way (Keyboard > Next keyboard: Spectrum, the default)
+// (0.7, from NEXTAmiga 0.12.115 / NEXTAtari800 0.2.)  As the Next's own core
+// does it (membrane.vhd): each extra key of the Next's keyboard stands for a
+// Spectrum key with CAPS SHIFT or SYMBOL SHIFT, so a keyboard with only the
+// Spectrum's 40 keys (the N-Go's, a 48K's) types the same.  The combinations
+// are then made into the CPC's keys (as the PS/2 codes cpc_keys.sv takes):
+//   CAPS SHIFT + 1 EDIT: Copy, 2 CAPS LOCK: Caps Lock, 3 TRUE VIDEO: Tab,
+//     4 INV VIDEO: Clr, 5 6 7 8: the arrows, 9 GRAPH: Control, 0 DELETE:
+//     Del, SPACE BREAK: Esc; with a letter: that letter shifted.  While
+//     Control is held this way, other keys go without the Shift.
+//   SYMBOL SHIFT + a key: the symbol printed on it, from the CPC's keys
+//   EXTEND (CAPS SHIFT + SYMBOL SHIFT, or the EXTEND key; pressed and let
+//     go, it waits for the next key) + 1-0: the CPC's f1-f9, f0; + a letter
+//     the other symbols; + ENTER the menu; + CAPS SHIFT 0 Clr
+// CAPS SHIFT and SYMBOL SHIFT send nothing by themselves.
+static int memb_spectrum = 1;
+void input_spectrum_keys(int on) { memb_spectrum = on; }
+
+#define CS_ K(0,0)
+#define SS_ K(7,1)
+#define SH_ 0x8000                      // (with Shift)
+#define KSHIFT 0x012
+#define KCTRL  0x014
+static uint8_t extra_fold(int i, int *mod)
+{
+	switch (i) {
+	case K(0,6): *mod = 1; return K(4,3);   // UP: CS 7
+	case K(1,6): *mod = 1; return K(4,1);   // GRAPH: CS 9
+	case K(1,5): *mod = 1; return K(3,1);   // CAPS LOCK: CS 2
+	case K(2,6): *mod = 1; return K(3,3);   // INV VIDEO: CS 4
+	case K(2,5): *mod = 1; return K(3,2);   // TRUE VIDEO: CS 3
+	case K(3,6): *mod = 1; return K(3,0);   // EDIT: CS 1
+	case K(3,5): *mod = 1; return K(7,0);   // BREAK: CS SPACE
+	case K(4,6): *mod = 2; return K(5,0);   // ": SS P
+	case K(4,5): *mod = 2; return K(5,1);   // ;: SS O
+	case K(5,6): *mod = 2; return K(7,2);   // .: SS M
+	case K(5,5): *mod = 2; return K(7,3);   // ,: SS N
+	case K(6,6): *mod = 1; return K(4,2);   // RIGHT: CS 8
+	case K(6,5): *mod = 1; return K(4,0);   // DELETE: CS 0
+	case K(7,6): *mod = 1; return K(4,4);   // DOWN: CS 6
+	case K(7,5): *mod = 1; return K(3,4);   // LEFT: CS 5
+	}
+	*mod = 0;
+	return (uint8_t)i;
+}
+
+// the key alone (0: none): letters, digits, Enter, Space
+static uint16_t plain_map(int i) { return i == K(0,5) || i == CS_ || i == SS_ || i % 7 >= 5 ? 0 : memb_map[i]; }
+
+// SYMBOL SHIFT + a key: the symbol printed on it, made from the CPC's keys
+// (the PS/2 key standing for each: = is the CPC's ^ key, ' its @, ` its :)
+static uint16_t sym_map(int i)
+{
+	switch (i) {
+	case K(3,0): return 0x016|SH_;  // 1 !
+	case K(3,1): return 0x052;      // 2 @
+	case K(3,2): return 0x026|SH_;  // 3 #
+	case K(3,3): return 0x025|SH_;  // 4 $
+	case K(3,4): return 0x02E|SH_;  // 5 %
+	case K(4,4): return 0x036|SH_;  // 6 &
+	case K(4,3): return 0x03D|SH_;  // 7 '
+	case K(4,2): return 0x03E|SH_;  // 8 (
+	case K(4,1): return 0x046|SH_;  // 9 )
+	case K(4,0): return 0x045|SH_;  // 0 _
+	case K(2,3): return 0x041|SH_;  // R <
+	case K(2,4): return 0x049|SH_;  // T >
+	case K(5,1): return 0x04C;      // O ;
+	case K(5,0): return 0x01E|SH_;  // P "
+	case K(6,4): return 0x055;      // H ^
+	case K(6,3): return 0x04E;      // J -
+	case K(6,2): return 0x04C|SH_;  // K +
+	case K(6,1): return 0x04E|SH_;  // L =
+	case K(0,1): return 0x00E;      // Z :
+	case K(0,3): return 0x04A|SH_;  // C ?
+	case K(0,4): return 0x04A;      // V /
+	case K(7,4): return 0x00E|SH_;  // B *
+	case K(7,3): return 0x041;      // N ,
+	case K(7,2): return 0x049;      // M .
+	}
+	return 0;
+}
+
+// EXTEND + a letter: the CPC's other symbols
+static uint16_t ext_sym(int i)
+{
+	switch (i) {
+	case K(1,1): return 0x052|SH_;  // S |
+	case K(1,2): return 0x05D;      // D backslash
+	case K(1,3): return 0x054|SH_;  // F {
+	case K(1,4): return 0x05B|SH_;  // G }
+	case K(5,4): return 0x054;      // Y [
+	case K(5,3): return 0x05B;      // U ]
+	case K(7,0): return 0x045|SH_;  // Space _
+	case K(6,4): return 0x055|SH_;  // H the pound
+	}
+	return sym_map(i);
+}
+// EXTEND + 1..0: the CPC's f1..f9, f0 (the keypad's keys)
+static const uint16_t ext_digit[10] = { 0x069, 0x072, 0x07A, 0x06B, 0x073, 0x074, 0x06C, 0x075, 0x07D, 0x070 };
+
+// CAPS SHIFT + a key
+static uint16_t caps_map(int i)
+{
+	switch (i) {
+	case K(3,0): return 0x011;      // 1 EDIT: Copy
+	case K(3,1): return 0x058;      // 2 CAPS LOCK
+	case K(3,2): return 0x00D;      // 3 TRUE VIDEO: Tab
+	case K(3,3): return 0x171;      // 4 INV VIDEO: Clr
+	case K(3,4): return 0x16B;      // 5 left
+	case K(4,4): return 0x172;      // 6 down
+	case K(4,3): return 0x175;      // 7 up
+	case K(4,2): return 0x174;      // 8 right
+	case K(4,1): return KCTRL;      // 9 GRAPH: Control
+	case K(4,0): return 0x066;      // 0 DELETE: Del
+	case K(7,0): return 0x076;      // SPACE BREAK: Esc
+	}
+	uint16_t a = plain_map(i);
+	return a ? a | SH_ : 0;
+}
+
+static uint8_t shift_n;                 // keys holding the Shift this way
+static void sent_key(int i, uint16_t a, int down)
+{
+	if (!a) return;
+	if (down) {
+		if ((a & SH_) && !osd_visible()) { memb_shifted[i] = 1; if (!shift_n++) key_event(KSHIFT, 1); }
+		key_event(a & 0x1FF, 1);
+	}
+	else {
+		key_event(a & 0x1FF, 0);
+		if (memb_shifted[i]) { memb_shifted[i] = 0; if (shift_n && !--shift_n) key_event(KSHIFT, 0); }
+	}
+}
+
+static uint8_t ext_wait, ext_used, ext_was;
+
+static void membrane_spectrum(const uint32_t *m, const uint32_t *ch)
+{
+	int cs = bit_(m, CS_), ss = bit_(m, SS_);
+	int chord = cs && ss, ext_now = bit_(m, K(0,5)) || chord;
+	if (ext_now && !ext_was) ext_used = 0;
+	if (!ext_now && ext_was && !ext_used) ext_wait = 1;
+	ext_was = ext_now;
+	int ctrl = 0;                       // Control held this way
+	for (int j = 0; j < 56; j++) if ((memb_sent[j] & 0x1FF) == KCTRL) ctrl = 1;
+	for (int i = 0; i < 56; i++) {
+		if (!bit_(ch, i) || i == K(0,5) || i == CS_ || i == SS_) continue;
+		if (!bit_(m, i)) {
+			if (memb_sent[i]) { sent_key(i, memb_sent[i], 0); memb_sent[i] = 0; }
+			continue;
+		}
+		int mod, b = extra_fold(i, &mod);
+		uint16_t a;
+		if (ext_now || ext_wait) {
+			ext_used = 1; ext_wait = 0;
+			if (b == K(6,0) && !mod) { hotkey_menu = 1; memb_sent[i] = 0; continue; }
+			int c = mod == 1 || (!mod && cs && !chord);
+			int digit = -1;
+			if (b >= K(3,0) && b <= K(3,4)) digit = b - K(3,0);
+			if (b >= K(4,0) && b <= K(4,4)) digit = 9 - (b - K(4,0));
+			if (c && b == K(4,0)) a = 0x171;           // Clr
+			else if (digit >= 0 && !mod) a = ext_digit[digit];
+			else a = mod ? 0 : ext_sym(b);
+		}
+		else if (mod == 2 || (!mod && ss)) a = sym_map(b);
+		else if (mod == 1 || cs) {
+			a = caps_map(b);
+			if (ctrl && !mod && (a & SH_)) a &= 0x1FF;   // (Control held: no Shift)
+		}
+		else a = plain_map(b);
+		memb_sent[i] = a;
+		if (a) { sent_key(i, a, 1); if ((a & 0x1FF) == KCTRL) ctrl = 1; }
+	}
+}
+
+// (switching between the two ways: every key the keyboard holds let go first)
+void input_membrane_release(void)
+{
+	for (int i = 0; i < 56; i++)
+		if (memb_sent[i]) {
+			if (memb_spectrum) sent_key(i, memb_sent[i], 0);
+			else key_event(memb_sent[i], 0);
+			memb_sent[i] = 0;
+		}
+	shift_n = 0; ext_wait = 0;
+}
 
 static void membrane_poll(void)
 {
@@ -348,6 +536,10 @@ static void membrane_poll(void)
 	if (ones_(m[0]) + ones_(m[1]) > 8) m[0] = m[1] = 0;
 	uint32_t ch[2] = { m[0] ^ memb_prev[0], m[1] ^ memb_prev[1] };
 	if (!(ch[0] | ch[1])) return;
+	memb_prev[0] = m[0]; memb_prev[1] = m[1];
+	if (memb_spectrum) { membrane_spectrum(m, ch); return; }
+	// the CPC way (Keyboard > Next keyboard: CPC, as 0.6): CAPS SHIFT is
+	// Shift, SYMBOL SHIFT Control, each key itself
 	int extend = bit_(m, K(0,5));
 	for (int i = 0; i < 56; i++) {
 		if (!bit_(ch, i) || i == K(0,5)) continue;
@@ -366,7 +558,6 @@ static void membrane_poll(void)
 			memb_sent[i] = 0;
 		}
 	}
-	memb_prev[0] = m[0]; memb_prev[1] = m[1];
 }
 
 // ------------------------------------------------------------ the pads' buttons as keys
@@ -468,6 +659,7 @@ void input_init(void)
 	memset(memb_sent, 0, sizeof(memb_sent));
 	memset(key_hold, 0, sizeof(key_hold));
 	memb_prev[0] = memb_prev[1] = 0;
+	memset(memb_shifted, 0, sizeof(memb_shifted)); shift_n = 0; ext_wait = 0;
 	ps2_probe(0);
 	ps2_probe(1);
 }

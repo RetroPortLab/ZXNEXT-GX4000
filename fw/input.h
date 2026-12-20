@@ -31,6 +31,8 @@ int  input_learnt_key(void);             // that key (0x200: none / cleared), or
 // of the KM_ jobs; the core sees them as the players' joysticks
 enum { KM_P1 = 0, KM_P2 = 6, KM_CON = 12, KM_COUNT = 17 };
 void input_keymap(const uint16_t *keys);
+void input_spectrum_keys(int on);         // (0.7) the Next's keyboard the Spectrum's way (else the CPC way)
+void input_membrane_release(void);        // let go of every key the Next's keyboard holds
 void input_key_name(uint16_t k, char *out);   // a short name (up to 9 characters)
 int  input_mouse_paddle(uint32_t *v);    // the mouse's paddle position [7:0] and button [8], when it has moved
 

@@ -12,7 +12,7 @@
 #include "input.h"
 #include "fatfs/ff.h"
 
-#define VERSION "NEXTGX4000 0.6"
+#define VERSION "NEXTGX4000 0.7"
 
 // Drives: 0: and 1: are the first FAT32 or exFAT partition of SD0 (the card the
 // Next boots from) and SD1; 2: and 3: are SD0's partitions 2 and 3.
@@ -59,6 +59,7 @@ static uint8_t mono;
 static uint8_t lowpass;          // 0 off, 1 light, 2 strong
 static uint8_t hdmi_audio = 1;
 static uint8_t autoload = 1;     // start the last game
+static uint8_t kb_cpc;           // (0.7) the Next's keyboard the CPC way (CAPS SHIFT Shift, SYMBOL SHIFT Control), not the Spectrum's
 
 static int running;              // a game is in
 static char status_msg[34];
@@ -76,7 +77,7 @@ static const struct { const char *key; uint8_t *v; uint8_t max; } cfg_num[] = {
 	{ "job_x", &job[4], JOBS - 1 }, { "job_a", &job[5], JOBS - 1 }, { "job_start", &job[6], JOBS - 1 }, { "job_mode", &job[7], JOBS - 1 },
 	{ "frame_buffer", &fbuf, 1 }, { "aspect43", &aspect43, 1 }, { "sharp", &sharp, 1 }, { "scanlines", &scanlines, 3 }, { "composite_blend", &cblend, 1 },
 	{ "ay_voices", &ay_layout, 2 }, { "mono", &mono, 1 }, { "lowpass", &lowpass, 2 },
-	{ "hdmi_audio", &hdmi_audio, 1 }, { "autoload", &autoload, 1 },
+	{ "hdmi_audio", &hdmi_audio, 1 }, { "autoload", &autoload, 1 }, { "next_keyboard_cpc", &kb_cpc, 1 },
 };
 #define CFG_NUMS (sizeof(cfg_num) / sizeof(cfg_num[0]))
 
@@ -384,7 +385,7 @@ static void win_start(const char *name)
 // ------------------------------------------------------------ menu
 enum { M_MAIN, M_FILES, M_MACH, M_CTRL, M_VIDEO, M_SOUND, M_KEYS };
 // the Keyboard page: whose keys, their jobs, Default keys, Back
-enum { KI_WHO, KI_A0, KI_DEFAULT = KI_A0 + 6, KI_BACK, KEYS_ITEMS };
+enum { KI_WHO, KI_A0, KI_NKB = KI_A0 + 6, KI_DEFAULT, KI_BACK, KEYS_ITEMS };
 static uint8_t kwho;             // 0 player 1, 1 player 2, 2 the console
 static uint8_t klearn;           // a job waits for its key
 static int kjobs(void) { return kwho == 2 ? 2 : 6; }
@@ -538,12 +539,13 @@ static void draw_menu(void)
 			input_key_name(keys[kidx(a)], kn);
 			osd_item(1 + KI_A0 + a, IC_KEYBOARD, kwho == 2 ? cjob[a] : pjob[a], (sel && klearn) ? "press a key" : kn, sel, 0);
 		}
+		osd_item(1 + KI_NKB, IC_KEYBOARD, "Next keyboard", kb_cpc ? "CPC" : "Spectrum", menu_sel == KI_NKB, 1);
 		osd_item(1 + KI_DEFAULT, IC_RESET, "Default keys", 0, menu_sel == KI_DEFAULT, 0);
 		osd_item(1 + KI_BACK, IC_EXIT, "Back", 0, menu_sel == KI_BACK, 0);
-		osd_rule(1 + KI_WHO); osd_rule(1 + KI_A0 + 5);
+		osd_rule(1 + KI_WHO); osd_rule(1 + KI_A0 + 5); osd_rule(1 + KI_NKB);
 		draw_footer(klearn ? "Press a key  (Esc cancel, Bksp none)" :
-		            menu_sel == KI_WHO ? "\x1e \x1f change   Esc back" :
-		            menu_sel < KI_DEFAULT ? "Enter, then press the key" : "Enter select   Esc back", 0);
+		            menu_sel == KI_WHO || menu_sel == KI_NKB ? "\x1e \x1f change   Esc back" :
+		            menu_sel < KI_NKB ? "Enter, then press the key" : "Enter select   Esc back", 0);
 	}
 	else if (menu_mode == M_VIDEO) {
 		int rgb = vga_rgb(), m720 = hdmi720 && !rgb;
@@ -708,12 +710,13 @@ static __attribute__((noinline)) void menu_key(int k)
 	else if (menu_mode == M_KEYS) {
 		if (klearn) return;                          // (the key comes by keys_poll)
 		switch (k) {
-		case MK_UP:   do menu_sel = (menu_sel + KEYS_ITEMS - 1) % KEYS_ITEMS; while (menu_sel >= KI_A0 + kjobs() && menu_sel < KI_DEFAULT); break;
-		case MK_DOWN: do menu_sel = (menu_sel + 1) % KEYS_ITEMS; while (menu_sel >= KI_A0 + kjobs() && menu_sel < KI_DEFAULT); break;
+		case MK_UP:   do menu_sel = (menu_sel + KEYS_ITEMS - 1) % KEYS_ITEMS; while (menu_sel >= KI_A0 + kjobs() && menu_sel < KI_NKB); break;
+		case MK_DOWN: do menu_sel = (menu_sel + 1) % KEYS_ITEMS; while (menu_sel >= KI_A0 + kjobs() && menu_sel < KI_NKB); break;
 		case MK_ESC: case MK_BACK: menu_mode = M_MAIN; menu_sel = MI_KEYS; break;
 		case MK_LEFT: case MK_RIGHT: case MK_ENTER:
 			if (menu_sel == KI_WHO) kwho = (kwho + (k == MK_LEFT ? 2 : 1)) % 3;
-			else if (menu_sel < KI_DEFAULT) { if (k == MK_ENTER) { klearn = 1; input_learn_key(1); } }
+			else if (menu_sel < KI_NKB) { if (k == MK_ENTER) { klearn = 1; input_learn_key(1); } }
+			else if (menu_sel == KI_NKB) { input_membrane_release(); kb_cpc ^= 1; input_spectrum_keys(!kb_cpc); cfg_save(); }
 			else if (menu_sel == KI_DEFAULT) {
 				if (k == MK_ENTER) { memcpy(keys, keys_default, sizeof(keys)); input_keymap(keys); cfg_save(); }
 			}
@@ -912,6 +915,7 @@ int main(void)
 	memcpy(keys, keys_default, sizeof(keys));
 	if (sd_mounted) { next_cfg_load(); cfg_load(); }
 	input_keymap(keys);
+	input_spectrum_keys(!kb_cpc);
 	set_video();
 	core_write();
 

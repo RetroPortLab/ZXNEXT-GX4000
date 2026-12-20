@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.7: the Next's keyboard now works the Spectrum's way (as on NEXTAmiga), so the N-Go's keyboard, or any keyboard with only the Spectrum's 40 keys, can type everything; see Keyboard below. The old way is **Keyboard > Next keyboard: CPC**.
 - 0.6: the flickering lines at the top of the picture are gone (at 720p, 576p and 480p, 50 Hz). The keyboard now works as the CPC's keyboard, for games that ask for keys (see Keyboard below).
 - 0.5: No Exit, Pro Tennis Tour and Switchblade now start (they stopped at a black screen).
 - 0.4: new **Picture > Rate** option: 60 Hz through a frame buffer, for monitors that won't show the GX4000's 50 Hz. The default is still 50 Hz, in step with the console.
@@ -51,7 +52,34 @@ To give an action a different button, open **Controls**, choose the action, pres
 | Fire 1 | Space | Left Ctrl |
 | Fire 2 | Left Alt | Left Shift |
 
-**The CPC's keys:** for games that ask you to press a key (a number to choose, Space, Enter and so on), the keyboard is also the CPC's keyboard, laid out as a PC's: letters, numbers, Space, Enter, the cursor keys, Esc, Tab, Shift, Ctrl, Caps Lock and Backspace (the CPC's Del). Alt is Copy, Delete is Clr, and the keypad's 0-9, `.` and Enter are the CPC's f0-f9, f. and small Enter. On the Next's own keyboard: Caps Shift is Shift, Symbol Shift is Ctrl, Edit is Esc, and Delete is Del. The player keys above press their CPC keys too.
+**The CPC's keys:** for games that ask you to press a key (a number to choose, Space, Enter and so on), the keyboards are also the CPC's keyboard.
+
+A PS/2 keyboard is laid out as a PC's: letters, numbers, Space, Enter, the cursor keys, Esc, Tab, Shift, Ctrl, Caps Lock and Backspace (the CPC's Del). Alt is Copy, Delete is Clr, and the keypad's 0-9, `.` and Enter are the CPC's f0-f9, f. and small Enter.
+
+The Next's keyboard works as on a Spectrum, so the N-Go's keyboard (or any Spectrum-style keyboard with only 40 keys) types everything too. Letters, digits, Space and Enter work as labelled, and:
+
+| Next keys | CPC key |
+|---|---|
+| Caps Shift + a letter | the capital letter |
+| Caps Shift + 5, 6, 7, 8 (or the arrow keys) | the cursor keys |
+| Caps Shift + 0 (Delete) | Del |
+| Caps Shift + 1 (Edit) | Copy |
+| Caps Shift + 2 (Caps Lock) | Caps Lock |
+| Caps Shift + 3 (True Video) | Tab |
+| Caps Shift + 4 (Inv Video) | Clr |
+| Caps Shift + 9 (Graph) | Control |
+| Caps Shift + Space (Break) | Esc |
+| Symbol Shift + a key | the symbol printed on it: 1 to 0 `! @ # $ % & ' ( ) _`, P `"`, O `;`, Z `:`, C `?`, V `/`, B `*`, N `,`, M `.`, H `^`, J `-`, K `+`, L `=`, R `<`, T `>` |
+| Extend (or Caps Shift + Symbol Shift), then 1 to 0 | the CPC's f1 to f9, f0 |
+| Extend, then Enter | Opens the menu |
+| Extend, then Caps Shift + 0 (Delete) | Clr |
+| Extend, then a letter | the other symbols: S `|`, D `\`, F `{`, G `}`, Y `[`, U `]`, H `£`, Space `_` (and the ones above) |
+
+Extend can be pressed and let go before the next key, as on a Spectrum, or held with it. To press Control with another key, keep Caps Shift held: for example Caps Shift + 9, then C.
+
+If you prefer the old way, set **Keyboard > Next keyboard** to *CPC*: Caps Shift is Shift, Symbol Shift is Control, and each key is itself.
+
+The player keys above press their CPC keys too.
 
 | Key | Action |
 |---|---|
@@ -69,7 +97,7 @@ Holding the Next's Reset button for 2 seconds returns to the Next.
 - **Reset the console**: starts the game again.
 - **Machine**: the border (shown or hidden), the light gun (its crosshair and aim), the analogue joystick, and whether the game pauses while the menu is open.
 - **Controls**: Mega Drive pads, which port is player 1, and the pad buttons' actions.
-- **Keyboard**: the keys for each player and for the console.
+- **Keyboard**: the keys for each player and for the console, and how the Next's keyboard types (Spectrum or CPC).
 - **Picture**: the rate (50 Hz as the GX4000, or 60 Hz through a frame buffer for monitors that need it); HDMI as 720p (the default), 576p 50 Hz (the GX4000's own speed) or 480p; the 720p shape and sharp pixels; scanlines; composite blend; the VGA connector (31 kHz or 15 kHz RGB); and the picture's position.
 - **Sound**: stereo or mono; where the AY's three voices sit (A left, B middle, C right; A left, C middle, B right; or all in the middle); a low-pass filter; HDMI audio on or off.
 - **At start**: start the last game, or this menu.

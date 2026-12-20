@@ -5,7 +5,7 @@ rem bitstream to any Next SD card it finds (TBBLUE.FW or \machines), into
 rem \machines\gx4000 (made if missing, with its core.cfg and core.nxi), and
 rem makes \gx4000 for the cartridges.
 rem The version is in VERSION (one line); this file is named for it
-rem (build_all_0.6.bat now) and is renamed with every one.
+rem (build_all_0.7.bat now) and is renamed with every one.
 rem It also makes the release: release\ZXNEXT-GX4000 v<version>\ (the files
 rem as they go on the SD card) and release\ZXNEXT-GX4000 v<version>.zip.
 rem Vivado's output goes to vivado\build\vivado.log too.
