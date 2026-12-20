@@ -10,7 +10,10 @@
 #
 # The version: VERSION (one line, e.g. 0.1) is the only place it is kept.
 # From it: the .bit's UserID (corever 1.1: 0.1 -> 0x00010000, decimal digit
-# pairs), core.cfg's name, and the firmware's VERSION (checked here).
+# pairs), core.cfg's name, and the firmware's VERSION (fw/version.h, made by
+# the firmware build; the hex files are checked here).  (0.8) The Tcl for it
+# is the Next cores' shared one, NextCores/tools_misc/corever, or this
+# repository's copy, tools/make_version.tcl.
 
 set start_dir [pwd]
 catch {close_design -quiet}
@@ -22,21 +25,11 @@ set name nextgx4000
 puts "NEXTGX4000: Amstrad GX4000 build"
 file mkdir $out
 
-# ---- the version
-set fh [open $root/VERSION r]; set ver [string trim [read $fh]]; close $fh
-set groups [split $ver .]
-set userid ""
-for {set i 0} {$i < 4} {incr i} {
-	set g [lindex $groups $i]
-	if {$g eq ""} { set g 0 }
-	if {$g > 99} { error "VERSION $ver: each part must be 0-99" }
-	append userid [format %02d $g]
-}
-puts "version $ver: UserID 0x$userid"
-set fh [open $root/fw/main.c r]; set fwsrc [read $fh]; close $fh
-if {![regexp {#define VERSION "NEXTGX4000 ([0-9.]+)"} $fwsrc -> fwver] || $fwver ne $ver} {
-	error "fw/main.c's VERSION is not NEXTGX4000 $ver: rebuild the firmware (fw/tools/build_fw.ps1)"
-}
+# ---- the version (and no lower than release/last_version.txt)
+set mvtcl [file normalize $root/../../tools_misc/corever/make_version.tcl]
+if {![file exists $mvtcl]} { set mvtcl $root/tools/make_version.tcl }
+source $mvtcl
+set ver [nextcore_version $root]
 set cfgfile $root/sdcard/machines/gx4000/core.cfg
 set fh [open $cfgfile r]; fconfigure $fh -translation binary; set cfgtxt [read $fh]; close $fh
 regsub -line {^name=[^\r\n]*} $cfgtxt "name=GX4000 $ver" newtxt
@@ -69,6 +62,7 @@ if {[file exists $root/fw/build/fw_a.hex] && [file mtime $root/fw/build/fw_a.hex
 	set fwdir $root/fw/build
 }
 puts "firmware: $fwdir/fw_*.hex"
+nextcore_check_fw [glob $fwdir/fw_?.hex] "NEXTGX4000 $ver"
 set mems [list]
 foreach f [glob $fwdir/fw_?.hex] { file copy -force $f $out/; lappend mems $out/[file tail $f] }
 read_mem $mems
@@ -100,7 +94,7 @@ if {$wns < 0} { puts "WARNING: timing not met, see build/timing.rpt" }
 
 # ---- bitstream (the version in the UserID: corever 1.1)
 set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
-set_property BITSTREAM.CONFIG.USERID 0x$userid [current_design]
+nextcore_set_userid $ver $out
 write_bitstream -force $out/$name.bit
 puts "NEXTGX4000: wrote $out/$name.bit (version $ver)"
 close_design -quiet

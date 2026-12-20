@@ -14,6 +14,10 @@ $C = $T + @('-Oz','-ffreestanding','-fno-common','-fno-strict-aliasing','-ffunct
   '-Wall','-Wno-unused-function','-Wno-initializer-overrides','-Wno-empty-body','-I.','-Ifatfs','-Iinclude')
 New-Item -ItemType Directory -Force "$Out\fatfs" | Out-Null
 $Out = (Resolve-Path $Out).Path
+# (0.8) the version comes from ..\VERSION, the one place it is written
+$ver = (Get-Content (Join-Path (Split-Path $Fw) 'VERSION') -TotalCount 1).Trim()
+[IO.File]::WriteAllText("$Out\version.h", "#define CORE_VERSION `"$ver`"`n")
+$C += "-I$Out"
 Push-Location $Fw
 try {
 	$objs = @()

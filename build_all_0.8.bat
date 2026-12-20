@@ -5,7 +5,7 @@ rem bitstream to any Next SD card it finds (TBBLUE.FW or \machines), into
 rem \machines\gx4000 (made if missing, with its core.cfg and core.nxi), and
 rem makes \gx4000 for the cartridges.
 rem The version is in VERSION (one line); this file is named for it
-rem (build_all_0.7.bat now) and is renamed with every one.
+rem (build_all_0.8.bat now) and is renamed with every one.
 rem It also makes the release: release\ZXNEXT-GX4000 v<version>\ (the files
 rem as they go on the SD card) and release\ZXNEXT-GX4000 v<version>.zip.
 rem Vivado's output goes to vivado\build\vivado.log too.
@@ -28,8 +28,13 @@ if not defined VIV (
 echo Vivado: !VIV!
 
 rem ---- the release name, from VERSION
+set VER=
 set /p VER=<..\VERSION
+if not defined VER ( echo No VERSION file in the core's folder. & pause & exit /b 1 )
+set "VER=!VER: =!"
 set "REL=ZXNEXT-GX4000 v!VER!"
+rem (0.8) the Next cores' shared corever tools (not in this repository)
+set "CVDIR=%~dp0..\..\tools_misc\corever"
 echo Release: !REL!
 set FAILED=
 
@@ -40,10 +45,20 @@ if exist "build\nextgx4000.bit" del "build\nextgx4000.bit"
 call "!VIV!" -mode batch -nojournal -log build\vivado.log -source build.tcl
 if not exist "build\nextgx4000.bit" ( echo *** GX4000 FAILED *** & set "FAILED=!FAILED! GX4000" )
 
-rem ---- corever (1.1): the version in the .bit, if tools\corever.exe is there
-if exist "build\nextgx4000.bit" if exist "..\tools\corever.exe" (
-	echo.
-	"..\tools\corever.exe" "build\nextgx4000.bit"
+rem ---- (0.8) corever (1.1) must read the version back from the .bit; if not,
+rem the file goes nowhere.  (Without the shared tools, the check is skipped.)
+if exist "build\nextgx4000.bit" (
+	if exist "!CVDIR!\check_version.bat" (
+		echo.
+		set SHOWN=
+		if exist "build\version.txt" set /p SHOWN=<"build\version.txt"
+		call "!CVDIR!\check_version.bat" "build\nextgx4000.bit" "!SHOWN!"
+		if errorlevel 1 (
+			echo *** VERSION CHECK FAILED: nothing copied ***
+			set "FAILED=!FAILED! version"
+			move /y "build\nextgx4000.bit" "build\nextgx4000_badversion.bit" >nul
+		)
+	) else echo corever tools not found: the .bit's version is not checked
 )
 
 if exist "build\nextgx4000.bit" (
@@ -59,6 +74,8 @@ if exist "build\nextgx4000.bit" (
 	copy /y "..\README.md" "..\release\!REL!\" >nul
 	if exist "..\release\!REL!.zip" del "..\release\!REL!.zip"
 	powershell -NoProfile -Command "Compress-Archive -Path '..\release\!REL!\*' -DestinationPath '..\release\!REL!.zip' -Force" && echo   release\!REL!.zip
+	rem (the next build's VERSION must not be lower than this)
+	>"..\release\last_version.txt" echo !VER!
 )
 
 echo.
