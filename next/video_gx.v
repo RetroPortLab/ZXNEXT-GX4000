@@ -423,7 +423,12 @@ reg [9:0] v_fs = 0;
 always @(posedge clk_vid) begin
 	v_fs <= v;
 	if (v != v_fs && v == V_ACT) fb_fs_t <= ~fb_fs_t;
-	if (h == 11'd0) begin : pub
+	// (0.7) a few clocks into the line, once vq has followed v: at h = 0 of
+	// a frame's first line vq was still the last frame's (245 for a
+	// 232-line picture), the fetcher took that for the line the output was
+	// on and fetched lines 3 and 4 at once, and line 4 went into line 0's
+	// slot before it was shown: flickering lines at the top in 60 Hz mode
+	if (h == 11'd4) begin : pub
 		reg [8:0] c;
 		c = (src_s[10] || v >= V_ACT) ? 9'd0 : src_s[8:0];
 		if (c != fb_cur_v) begin fb_cur_v <= c; fb_cur_t <= ~fb_cur_t; end
@@ -533,6 +538,7 @@ wire        in_x   = (h_s >= X0) && (h_s < X0 + $signed({2'b00, XW}));
 wire  [8:0] sample = sx;
 
 reg  [17:0] pix12, pprev = 0;
+reg         first1 = 0;                // (0.7) pix12 is the line's first pixel: no blend
 reg  [1:0]  blank_vs = 0;
 wire       blank_v = blank_vs[1];
 always @(posedge clk_vid) blank_vs <= {blank_vs[0], blank};
@@ -540,6 +546,7 @@ reg   [8:0] smp_d = 0;
 reg         de0 = 0, hs0 = 0, vs0 = 0, odd0 = 0, pic0 = 0;
 always @(posedge clk_vid) begin
 	pix12 <= lbuf[{src_line, sample}];
+	first1 <= sample == {4'd0, SKIP};
 	smp_d <= sample;
 	if (sample != smp_d) pprev <= pix12;   // the source pixel before this one
 	de0  <= (h < H_ACT) && (v < V_ACT);
@@ -570,9 +577,12 @@ function [7:0] mix(input [5:0] a, input [5:0] b);
 	reg [6:0] t;
 	begin t = a + b; mix = {t, 1'b0} + {6'd0, t[6:5]}; end
 endfunction
-wire  [7:0] c_r = bl_s ? mix(pix12[17:12], pprev[17:12]) : x8(pix12[17:12]);
-wire  [7:0] c_g = bl_s ? mix(pix12[11:6],  pprev[11:6])  : x8(pix12[11:6]);
-wire  [7:0] c_b = bl_s ? mix(pix12[5:0],   pprev[5:0])   : x8(pix12[5:0]);
+// (0.7) not the line's first pixel: its "one before" was the last line's
+// last read, a line of odd colours down the picture's edge
+wire        bl_on = bl_s && !first1;
+wire  [7:0] c_r = bl_on ? mix(pix12[17:12], pprev[17:12]) : x8(pix12[17:12]);
+wire  [7:0] c_g = bl_on ? mix(pix12[11:6],  pprev[11:6])  : x8(pix12[11:6]);
+wire  [7:0] c_b = bl_on ? mix(pix12[5:0],   pprev[5:0])   : x8(pix12[5:0]);
 reg         de1 = 0, hs1 = 0, vs1 = 0;
 always @(posedge clk_vid) begin
 	rgb1 <= !(de0 && pic0) ? 24'd0 : odd0 ? {dim(c_r, sl_p), dim(c_g, sl_p), dim(c_b, sl_p)} : {c_r, c_g, c_b};

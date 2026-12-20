@@ -4,7 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
-- 0.7: the Next's keyboard now works the Spectrum's way (as on NEXTAmiga), so the N-Go's keyboard, or any keyboard with only the Spectrum's 40 keys, can type everything; see Keyboard below. The old way is **Keyboard > Next keyboard: CPC**.
+- 0.7: the Next's keyboard now works the Spectrum's way (as on NEXTAmiga), so the N-Go's keyboard, or any keyboard with only the Spectrum's 40 keys, can type everything; see Keyboard below. The old way is **Keyboard > Next keyboard: CPC**. Also fixed: the line of odd colours down the left edge with **Composite blend** on, and the flickering lines at the top with **Rate: 60 Hz**.
 - 0.6: the flickering lines at the top of the picture are gone (at 720p, 576p and 480p, 50 Hz). The keyboard now works as the CPC's keyboard, for games that ask for keys (see Keyboard below).
 - 0.5: No Exit, Pro Tennis Tour and Switchblade now start (they stopped at a black screen).
 - 0.4: new **Picture > Rate** option: 60 Hz through a frame buffer, for monitors that won't show the GX4000's 50 Hz. The default is still 50 Hz, in step with the console.
