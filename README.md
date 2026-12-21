@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.15: the light gun's crosshair shows and moves up and down as well as left and right (the aim's height was lost before, so shots couldn't land).
 - 0.14: **Picture > Size: fit whole picture** now works at 50 Hz too (it no longer switches the picture to 60 Hz), and in 15 kHz RGB mode, where it shows the game's whole picture instead of a 320-pixel window.
 - 0.13: World of Sports starts: the console now tells a game which kind of interrupt it is handling, as the real one does. **Picture > Size: fit whole picture** now shows the full width too (Crazy Cars 2's logo is complete). The light gun's crosshair is drawn. New default controls: player 1 on the right-hand port, A is Fire 1, B is Fire 2, and no buttons for pause or reset.
 - 0.12: new **Picture > Size: fit whole picture** at 720p: games that use the whole screen (Crazy Cars 2's logo, Sonic) are shown complete, scaled to fit and kept in shape. It uses the frame buffer, so the picture runs at 60 Hz.

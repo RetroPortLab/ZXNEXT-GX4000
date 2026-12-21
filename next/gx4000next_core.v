@@ -395,6 +395,7 @@ gx4000 console
 );
 
 wire gun_target, gun_sensor;
+reg  gun_hde = 0;   // (0.15) the frame's ink columns, on every line
 wire gun_draw = gun_en & gun_target & (gun_size != 2'd3);   // (crosshair "none": not drawn)
 // ------------------------------------------------------------------ video out
 // Two hi-res pixels make one (a mode 1 pixel, 8 MHz): their mean, so mode 2
@@ -469,6 +470,7 @@ wire  [8:0] wy1 = show_border ? ink_y1 + 9'd20 : ink_y1;
 reg         hbl_r = 1, vbl_r = 1;
 always @(posedge clk_sys) if (ce8) begin
 	hbl_r <= !(hcnt >= wx0 && hcnt < wx1);
+	gun_hde <= hcnt >= fx0 && hcnt < fx0 + fw;
 	vbl_r <= !(lcnt >= wy0 && lcnt <= wy1);
 end
 assign vid_hbl = hbl_r;
@@ -486,11 +488,15 @@ lightgun lightgun
 	.MOUSE       (ps2_mouse),
 	.MOUSE_XY    (1'b1),
 	.LIGHT       (rgb[11:10] != 0 || rgb[7:6] != 0 || rgb[3:2] != 0),
-	.H_WIDTH     (10'd320),
+	.H_WIDTH     (fw[10:1]),
 	.JOY_X       (8'd0),
 	.JOY_Y       (8'd0),
 	.JOY_TRIG    (1'b0),
-	.HDE         (pix_ink),
+	// (0.15) HDE on every line, also above and below the picture: the gun
+	// starts its line count where HDE ends on a line outside VDE, and the
+	// ink alone never gave it one, so the count ran on, the crosshair's row
+	// never matched (no horizontal line) and the aim's height was lost
+	.HDE         (gun_hde),
 	.VDE         (lcnt >= ink_y0 && lcnt <= ink_y1),
 	.CE_PIX      (ce8),
 	.BTN_MODE    (1'b1),
