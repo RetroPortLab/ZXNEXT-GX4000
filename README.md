@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.12: new **Picture > Size: fit whole picture** at 720p: games that use the whole screen (Crazy Cars 2's logo, Sonic) are shown complete, scaled to fit and kept in shape. It uses the frame buffer, so the picture runs at 60 Hz.
 - 0.11: smooth up-and-down scrolling: the Plus's fine vertical scroll tore the picture every 8 lines (Sonic jumping, Navy Seals' ladders).
 - 0.10: Sonic the Hedgehog's title screen and its vertical scrolling are right: the console's DMA pauses were a line too long, which put Sonic's screen splits in the wrong place. DMA sound runs at its proper speed too.
 - 0.9: Robocop 2 now shows its title screen, and Sonic the Hedgehog starts its intro instead of the service menu: the console read every button as held after some games' music.
@@ -102,7 +103,7 @@ Holding the Next's Reset button for 2 seconds returns to the Next.
 - **Machine**: the border (shown or hidden), the light gun (its crosshair and aim), the analogue joystick, and whether the game pauses while the menu is open.
 - **Controls**: Mega Drive pads, which port is player 1, and the pad buttons' actions.
 - **Keyboard**: the keys for each player and for the console, and how the Next's keyboard types (Spectrum or CPC).
-- **Picture**: the rate (50 Hz as the GX4000, or 60 Hz through a frame buffer for monitors that need it); HDMI as 720p (the default), 576p 50 Hz (the GX4000's own speed) or 480p; the 720p shape and sharp pixels; scanlines; composite blend; the VGA connector (31 kHz or 15 kHz RGB); and the picture's position.
+- **Picture**: the rate (50 Hz as the GX4000, or 60 Hz through a frame buffer for monitors that need it); the size at 720p (normal, three times the console's lines, or fit the whole picture); HDMI as 720p (the default), 576p 50 Hz (the GX4000's own speed) or 480p; the 720p shape and sharp pixels; scanlines; composite blend; the VGA connector (31 kHz or 15 kHz RGB); and the picture's position.
 - **Sound**: stereo or mono; where the AY's three voices sit (A left, B middle, C right; A left, C middle, B right; or all in the middle); a low-pass filter; HDMI audio on or off.
 - **At start**: start the last game, or this menu.
 

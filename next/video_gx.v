@@ -49,6 +49,7 @@ module video_gx
 	// 720p 1650 x 750) from a copy of the console's frames in the SRAM,
 	// instead of keeping step with the console (50 Hz)
 	input         fb_mode,
+	input         fit,          // (0.12) 720p through the frame buffer: the whole picture scaled to fit, its shape kept
 	output        fb_req,       // (clk_sys) a word to write or read, held until fb_ack
 	output        fb_we,
 	output [20:0] fb_addr,
@@ -98,6 +99,7 @@ reg  [20:0] f_prev = 0;        // the frame that just ended: master clocks
 reg   [9:0] n_prev = 0;        //                            lines
 reg         fld_prev = 0, fld_cur = 0;
 reg   [9:0] pic_n = 0, pic_l = 10'd240;   // picture lines: this frame so far, the last one
+reg   [9:0] pw_n = 0, pw_l = 10'd320;     // (0.12) the widest line: this frame so far, the last one
 reg         first = 1;
 reg  [17:0] pix_hold = 0;      // the colour shown now, for 15 kHz
 // lines: the clocks / 4096, rounded (x 1024 / 2^22)
@@ -136,6 +138,7 @@ always @(posedge clk_sys) begin
 		lin    <= lin_new;
 		h40_l[lin_new] <= 1'b1;
 		pic_n  <= vstart ? 10'd1 : pic_n + 1'd1;
+		if (!vstart && xin > pw_n) pw_n <= xin;
 		xin    <= 10'd1;
 		inl    <= 1;
 	end
@@ -147,6 +150,8 @@ always @(posedge clk_sys) begin
 		f_prev <= fclk; n_prev <= fl_n[31:22];
 		fld_prev <= fld_cur; fld_cur <= ~fld_cur;
 		pic_l  <= pic_n;
+		pw_l   <= pw_n > 10'd100 ? pw_n : 10'd320;
+		pw_n   <= 0;
 		dbg_frame_clks <= fclk; dbg_md_lines <= flines;
 		fclk <= 21'd1; flines <= 0;
 		// (NEXTGX4000 0.2) the output locks only to a frame of a sensible
@@ -169,7 +174,10 @@ end
 // is read into the line buffer (lbuf, its slot the line's number mod 4) in
 // place of the console's own lines, and the output side reads it as before.
 localparam [20:0] FB0 = 21'h080000;
-localparam [9:0]  FB_W = 10'd352;          // words read a line (the picture is at most 347)
+// words read a line: 352 (the picture is at most 347), or (0.12) the
+// widest line of an overscan picture, up to 448
+reg  [9:0] FB_W = 10'd352;
+always @(posedge clk_sys) FB_W <= pw_l + 10'd2 > 10'd448 ? 10'd448 : pw_l + 10'd2 < 10'd352 ? 10'd352 : pw_l + 10'd2;
 reg  [1:0] fb_wb = 0, fb_lb = 1, fb_rb = 2; // written, latest, read
 wire [1:0] fb_third = 2'd3 - fb_wb - fb_rb;  // (the three are always 0, 1, 2 between them)
 function [20:0] fb_base(input [1:0] b); fb_base = FB0 + {1'b0, b, 18'd0}; endfunction
@@ -276,6 +284,7 @@ reg [20:0] f_in_s = 0;
 reg  [9:0] n_in_s = 0;
 reg        fp_s = 0, fc_s = 0, pal_s = 0, bd_s = 0;
 reg  [9:0] picl_s = 10'd240;
+reg  [9:0] pw_s = 10'd320;              // (0.12) the picture's width, at the lock
 initial begin tf[0] = 0; tf[1] = 0; tn[0] = 0; tn[1] = 0; end
 
 // T = (F x NUM + carry) / DEN output clocks for the coming frame (restoring
@@ -318,7 +327,11 @@ wire [10:0] top_w  = ({1'b0, m576 ? 10'd288 : 10'd240} - {1'b0, picl_s});
 // block, 0.12)
 reg  [27:0] pos_v = 0, pos_v1 = 0;
 always @(posedge clk_vid) begin pos_v1 <= pos; pos_v <= pos_v1; end
-wire [9:0] top    = top_w[10:1] + {{3{pos_v[13]}}, pos_v[13:7]};
+// (0.12) fit: a picture taller than 240 lines fills the 720 (top 0)
+reg        fit_s = 0, fitv = 0;
+wire       fitm = fit_s & fbm_v & m720;
+always @(posedge clk_vid) begin fit_s <= fit; fitv <= fitm && picl_s > 10'd240; end
+wire [9:0] top    = (fitv ? 10'd0 : top_w[10:1]) + {{3{pos_v[13]}}, pos_v[13:7]};
 wire [9:0] k      = m720 ? 10'd3 : 10'd2;
 
 always @(posedge clk_vid) begin
@@ -364,7 +377,7 @@ always @(posedge clk_vid) begin
 	if (sync_s[2] ^ sync_s[1]) begin
 		// (the input side's frame values are stable until its next frame)
 		f_in_s <= f_prev; n_in_s <= n_prev;
-		fp_s <= fld_prev; fc_s <= fld_cur; picl_s <= (pic_l > 10'd300 || pic_l < 10'd100) ? 10'd240 : pic_l;
+		fp_s <= fld_prev; fc_s <= fld_cur; picl_s <= (pic_l > 10'd300 || pic_l < 10'd100) ? 10'd240 : pic_l; pw_s <= pw_l;
 		pal_s <= n_prev > 10'd290; bd_s <= border;
 		tf[fld_prev] <= f_prev; tn[fld_prev] <= n_prev;
 		tvalid[fld_prev] <= 1'b1;
@@ -403,12 +416,19 @@ reg  [9:0] vq = 0;
 reg  [1:0] vr = 0;
 reg  [9:0] v_prev = 0;
 reg        v_ok = 0;
+// (0.12) fit: picl_s source lines over 720 output lines, by an accumulator
+reg  [10:0] facc = 0;
+wire [10:0] fnext = facc + {1'b0, picl_s};
+wire        flast = fnext >= 11'd720;          // this output line is its source line's last
 always @(posedge clk_vid) begin
 	v_prev <= v;
 	if (v != v_prev) begin
-		if (v == 10'd0) begin vq <= 0; vr <= 0; v_ok <= 1; end
+		if (v == 10'd0) begin vq <= 0; vr <= 0; facc <= 0; v_ok <= 1; end
 		else if (v == v_prev + 1'd1) begin
-			if (vr == k[1:0] - 1'd1) begin vr <= 0; vq <= vq + 1'd1; end else vr <= vr + 1'd1;
+			if (fitv) begin
+				if (flast) begin facc <= fnext - 11'd720; vq <= vq + 1'd1; end else facc <= fnext;
+			end
+			else if (vr == k[1:0] - 1'd1) begin vr <= 0; vq <= vq + 1'd1; end else vr <= vr + 1'd1;
 		end
 		else v_ok <= 0;                   // the frame lock jumped: blank until line 0
 	end
@@ -514,7 +534,8 @@ always @* begin
 	default: begin t_nx = 5'd5; t_den = 5'd11; t_x0 = 11'd8; t_xw = 11'd704; t_skip = 5'd0; end
 	endcase
 end
-reg   [4:0] NX = 5'd5, DENX = 5'd11, SKIP = 0;
+reg  [10:0] NX = 11'd5, DENX = 11'd11;
+reg   [4:0] SKIP = 0;
 reg  [10:0] XW = 11'd704, X0S = 11'd7;
 // (0.6, 0.14: the start moved by the menu's left-right, 2 output pixels a
 // step at 480p, 3 at 720p (about one console pixel); a start left of the
@@ -522,11 +543,49 @@ reg  [10:0] XW = 11'd704, X0S = 11'd7;
 reg  signed [12:0] X0 = 13'sd8;
 wire signed [12:0] xsh = m720 ? $signed({{6{pos_v[6]}}, pos_v[6:0]}) * 13'sd3 : $signed({{5{pos_v[6]}}, pos_v[6:0], 1'b0});
 wire signed [12:0] x0n = $signed({2'b00, t_x0}) + xsh;
+// (0.12) fit: the picture's width pw_s scaled to OW = pw_s x F / lines,
+// lines at least 240, F 665 at 4:3 (a 50 Hz TV's pixel shape, 0.923, x 720)
+// or 886 wide; at most 1280, centred.  A divider, once a frame.
+reg  [10:0] ow = 11'd886;
+reg  [19:0] od_num = 0, od_q = 0;
+reg  [19:0] od_rem = 0;
+reg   [4:0] od_i = 0;
+reg   [9:0] od_den = 10'd240;
+reg         od_run = 0;
+reg   [2:0] fsync_d = 0;
 always @(posedge clk_vid) begin
-	NX <= t_nx; DENX <= t_den; X0 <= x0n; XW <= t_xw; SKIP <= t_skip;
-	X0S <= (x0n <= 13'sd0) ? h_len - 1'd1 + x0n[10:0] : x0n[10:0] - 1'd1;
+	fsync_d <= {fsync_d[1:0], sync_s[2] ^ sync_s[1]};
+	if (fsync_d[2]) begin
+		od_num <= {10'd0, pw_s} * (a43 ? 20'd665 : 20'd886);
+		od_den <= picl_s > 10'd240 ? picl_s : 10'd240;
+		od_rem <= 0; od_q <= 0; od_i <= 0; od_run <= 1;
+	end
+	else if (od_run) begin : step
+		reg [20:0] t;
+		t = {od_rem, od_num[19]} - {11'd0, od_den};
+		if (!t[20]) begin od_rem <= t[19:0]; od_q <= {od_q[18:0], 1'b1}; end
+		else begin od_rem <= {od_rem[18:0], od_num[19]}; od_q <= {od_q[18:0], 1'b0}; end
+		od_num <= {od_num[18:0], 1'b0};
+		od_i <= od_i + 1'd1;
+		if (od_i == 5'd19) begin
+			od_run <= 0;
+			ow <= (!t[20] ? {od_q[18:0], 1'b1} : {od_q[18:0], 1'b0}) > 20'd1280 ? 11'd1280
+			    : (!t[20] ? {od_q[9:0], 1'b1} : {od_q[9:0], 1'b0});
+		end
+	end
 end
-reg   [4:0] hx = 0;
+wire signed [12:0] x0f = $signed({2'b00, (11'd1280 - ow) >> 1}) + xsh;
+always @(posedge clk_vid) begin
+	if (fitm) begin
+		NX <= {1'b0, pw_s}; DENX <= ow; X0 <= x0f; XW <= ow; SKIP <= 0;
+		X0S <= (x0f <= 13'sd0) ? h_len - 1'd1 + x0f[10:0] : x0f[10:0] - 1'd1;
+	end
+	else begin
+		NX <= {6'd0, t_nx}; DENX <= {6'd0, t_den}; X0 <= x0n; XW <= t_xw; SKIP <= t_skip;
+		X0S <= (x0n <= 13'sd0) ? h_len - 1'd1 + x0n[10:0] : x0n[10:0] - 1'd1;
+	end
+end
+reg  [10:0] hx = 0;
 reg   [8:0] sx = 0;
 always @(posedge clk_vid) begin
 	if (h == X0S) begin hx <= 0; sx <= {4'd0, SKIP}; end
@@ -554,7 +613,7 @@ always @(posedge clk_vid) begin
 	hs0  <= (h >= H_SS) && (h < H_SE);
 	// (CEA-861: the vsync edges coincide with an hsync's leading edge)
 	if (h == H_SS) vs0 <= (v >= V_SS) && (v < V_SE);
-	odd0 <= m720 ? (vr == 2'd2) : vr[0];
+	odd0 <= fitv ? flast : m720 ? (vr == 2'd2) : vr[0];
 end
 
 // 4 bits to 8, then scanlines on the last line of each group

@@ -53,6 +53,7 @@ static uint8_t sharp;            // 720p: whole pixels
 static uint8_t scanlines;
 static uint8_t cblend;           // composite blend (each pixel with the one before)
 static uint8_t fbuf;             // (0.4) 60 Hz through the frame buffer (else 50 Hz, in step with the console)
+static uint8_t fit;              // (0.12) 720p: the whole picture scaled to fit (uses the frame buffer, 60 Hz)
 static uint8_t vga_mode;         // VGA connector: 0 as the Next is set up, 1 31 kHz, 2 15 kHz RGB
 static int8_t  next_rgb = -1;    // the Next's config.ini: 1 scandoubler=0 (RGB), 0 VGA, -1 not found
 static uint8_t ay_layout;        // the AY's voices: 0 ABC, 1 ACB, 2 all in the middle
@@ -76,7 +77,7 @@ static const struct { const char *key; uint8_t *v; uint8_t max; } cfg_num[] = {
 	{ "hdmi_left_right", &pos[0], 100 }, { "hdmi_up_down", &pos[1], 100 }, { "rgb_left_right", &pos[2], 100 }, { "rgb_up_down", &pos[3], 100 },
 	{ "job_b", &job[0], JOBS - 1 }, { "job_c", &job[1], JOBS - 1 }, { "job_z", &job[2], JOBS - 1 }, { "job_y", &job[3], JOBS - 1 },
 	{ "job_x", &job[4], JOBS - 1 }, { "job_a", &job[5], JOBS - 1 }, { "job_start", &job[6], JOBS - 1 }, { "job_mode", &job[7], JOBS - 1 },
-	{ "frame_buffer", &fbuf, 1 }, { "aspect43", &aspect43, 1 }, { "sharp", &sharp, 1 }, { "scanlines", &scanlines, 3 }, { "composite_blend", &cblend, 1 },
+	{ "frame_buffer", &fbuf, 1 }, { "fit_picture", &fit, 1 }, { "aspect43", &aspect43, 1 }, { "sharp", &sharp, 1 }, { "scanlines", &scanlines, 3 }, { "composite_blend", &cblend, 1 },
 	{ "ay_voices", &ay_layout, 2 }, { "mono", &mono, 1 }, { "lowpass", &lowpass, 2 },
 	{ "hdmi_audio", &hdmi_audio, 1 }, { "autoload", &autoload, 1 }, { "next_keyboard_cpc", &kb_cpc, 1 },
 };
@@ -162,7 +163,8 @@ static int vga_rgb(void) { return vga_mode == 2 || (vga_mode == 0 && next_rgb ==
 static void set_video(void)
 {
 	VIDEO = (scanlines & 3) | (aspect43 ? 8u : 0) | (sharp ? 0x10u : 0) | (cblend ? 0x40u : 0) |
-	        (pal576 && !fbuf ? 0x100u : 0) | (fbuf ? 0x200u : 0) | ((uint32_t)hdmi720 << 14);
+	        (pal576 && !fbuf && !fit ? 0x100u : 0) | (fbuf || (fit && hdmi720) ? 0x200u : 0) | (fit && hdmi720 ? 0x400u : 0) |
+	        ((uint32_t)hdmi720 << 14);
 	MISC  = (hdmi_audio ? 0 : MISC_DVI) | (vga_rgb() ? MISC_RGB15K : 0);
 	uint32_t p = 0;
 	for (int i = 0; i < 4; i++) p |= (uint32_t)((pos[i] - 50) & 0x7F) << (i * 7);
@@ -394,7 +396,7 @@ static int kidx(int a) { return kwho == 2 ? KM_CON + 1 + a : kwho * 6 + a; }
 enum { MI_CART, MI_RESET, MI_MACH, MI_CTRL, MI_KEYS, MI_VIDEO, MI_SOUND, MI_AUTO, MI_EXIT, MAIN_ITEMS };
 enum { HI_BORDER, HI_GUN, HI_GUNSIZE, HI_AIM, HI_ANALOG, HI_PAUSE, HI_BACK, MACH_ITEMS };
 enum { CI_MDPAD, CI_SWAP, CI_JOB0, CI_DEFAULT = CI_JOB0 + 4, CI_BACK, CTRL_ITEMS };
-enum { VI_HDMI, VI_RATE, VI_SHAPE, VI_SHARP, VI_SCAN, VI_CBLEND, VI_VGA, VI_HX, VI_HY, VI_RX, VI_RY, VI_BACK, VIDEO_ITEMS };
+enum { VI_HDMI, VI_RATE, VI_SIZE, VI_SHAPE, VI_SHARP, VI_SCAN, VI_CBLEND, VI_VGA, VI_HX, VI_HY, VI_RX, VI_RY, VI_BACK, VIDEO_ITEMS };
 enum { SI_STEREO, SI_AY, SI_LOWPASS, SI_AUDIO, SI_BACK, SOUND_ITEMS };
 
 static int scroll_t, scroll_on;
@@ -551,11 +553,13 @@ static void draw_menu(void)
 	else if (menu_mode == M_VIDEO) {
 		int rgb = vga_rgb(), m720 = hdmi720 && !rgb;
 		draw_title("Picture");
-		osd_item(1 + VI_HDMI, IC_VIDEO, "HDMI video", rgb ? "480p (VGA is 15 kHz)" : hdmi720 ? "720p (VGA off)" : pal576 && !fbuf ? "576p 50 Hz" : "480p",
+		osd_item(1 + VI_HDMI, IC_VIDEO, "HDMI video", rgb ? "480p (VGA is 15 kHz)" : hdmi720 ? "720p (VGA off)" : pal576 && !fbuf && !fit ? "576p 50 Hz" : "480p",
 		         menu_sel == VI_HDMI, !rgb);
 		if (rgb) osd_style(1 + VI_HDMI, ST_DIM);
-		osd_item(1 + VI_RATE, IC_VIDEO, "Rate", rgb ? "(HDMI, VGA 31 kHz)" : fbuf ? "60 Hz (frame buffer)" : "50 Hz (as the GX4000)", menu_sel == VI_RATE, !rgb);
+		osd_item(1 + VI_RATE, IC_VIDEO, "Rate", rgb ? "(HDMI, VGA 31 kHz)" : fbuf ? "60 Hz (frame buffer)" : fit && hdmi720 ? "60 Hz (for Size: fit)" : "50 Hz (as the GX4000)", menu_sel == VI_RATE, !rgb);
 		if (rgb) osd_style(1 + VI_RATE, ST_DIM);
+		osd_item(1 + VI_SIZE, IC_VIDEO, "Size", m720 ? (fit ? "fit whole picture" : "normal (x3)") : "(720p only)", menu_sel == VI_SIZE, m720);
+		if (!m720) osd_style(1 + VI_SIZE, ST_DIM);
 		osd_item(1 + VI_SHAPE, IC_VIDEO, "Shape", m720 ? (aspect43 ? "TV (4:3)" : "wide") : "(720p only)", menu_sel == VI_SHAPE, m720);
 		if (!m720) osd_style(1 + VI_SHAPE, ST_DIM);
 		osd_item(1 + VI_SHARP, IC_VIDEO, "Pixels", m720 ? (sharp ? "sharp (whole)" : "smooth") : "(720p only)", menu_sel == VI_SHARP, m720);
@@ -729,20 +733,21 @@ static __attribute__((noinline)) void menu_key(int k)
 		int d = k == MK_LEFT ? -1 : 1, rgb = vga_rgb();
 		switch (k) {
 		case MK_UP:   do menu_sel = (menu_sel + VIDEO_ITEMS - 1) % VIDEO_ITEMS;
-		              while (((menu_sel == VI_HDMI || menu_sel == VI_RATE) && rgb) || ((menu_sel == VI_SHAPE || menu_sel == VI_SHARP) && (rgb || !hdmi720))); break;
+		              while (((menu_sel == VI_HDMI || menu_sel == VI_RATE) && rgb) || ((menu_sel == VI_SIZE || menu_sel == VI_SHAPE || menu_sel == VI_SHARP) && (rgb || !hdmi720))); break;
 		case MK_DOWN: do menu_sel = (menu_sel + 1) % VIDEO_ITEMS;
-		              while (((menu_sel == VI_HDMI || menu_sel == VI_RATE) && rgb) || ((menu_sel == VI_SHAPE || menu_sel == VI_SHARP) && (rgb || !hdmi720))); break;
+		              while (((menu_sel == VI_HDMI || menu_sel == VI_RATE) && rgb) || ((menu_sel == VI_SIZE || menu_sel == VI_SHAPE || menu_sel == VI_SHARP) && (rgb || !hdmi720))); break;
 		case MK_ESC: case MK_BACK: menu_mode = M_MAIN; menu_sel = MI_VIDEO; break;
 		case MK_LEFT: case MK_RIGHT: case MK_ENTER:
 			switch (menu_sel) {
 			case VI_HDMI:   // 576p 50 Hz, 720p, 480p (60 Hz: 720p, 480p)
 				if (!rgb) {
-					int m = hdmi720 ? 1 : pal576 && !fbuf ? 0 : 2;
-					do m = step3(m, k); while (fbuf && m == 0);
+					int m = hdmi720 ? 1 : pal576 && !fbuf && !fit ? 0 : 2;
+					do m = step3(m, k); while ((fbuf || fit) && m == 0);
 					hdmi720 = m == 1; pal576 = m == 0;
 				}
 				break;
-			case VI_RATE:   if (!rgb) fbuf = !fbuf; break;
+			case VI_RATE:   if (!rgb) { if (fit && hdmi720 && !fbuf) fit = 0; else fbuf = !fbuf; } break;
+			case VI_SIZE:   if (hdmi720 && !rgb) fit = !fit; break;
 			case VI_SHAPE:  if (hdmi720 && !rgb) aspect43 = !aspect43; break;
 			case VI_SHARP:  if (hdmi720 && !rgb) sharp = !sharp; break;
 			case VI_SCAN:   scanlines = (scanlines + d) & 3; break;

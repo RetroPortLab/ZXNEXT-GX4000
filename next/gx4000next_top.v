@@ -240,6 +240,7 @@ video_gx video
 	.border   (vid_border),
 	.pos      (pos_cfg[27:0]),
 	.fb_mode  (video_cfg[9]),
+	.fit      (video_cfg[10]),      // (0.12) the whole picture, scaled to fit (with the frame buffer)
 	.fb_req   (fb_req),
 	.fb_we    (fb_we),
 	.fb_addr  (fb_addr),
