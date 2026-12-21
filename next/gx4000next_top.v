@@ -189,7 +189,7 @@ gx4000next_core core
 	.vid_vs      (vid_vs),
 	.vid_blank   (vid_blank),
 	.vid_border  (vid_border),
-	.fit_win     (video_cfg[10] & sel720),
+	.fit_win     (video_cfg[10] & (sel720 | misc[1])),   // (0.14: 15 kHz RGB too)
 	.locked_sys  (locked_sys),
 	.vid_lines   (dbg_md_lines),
 	.io_osd      (io_osd),
@@ -241,6 +241,7 @@ video_gx video
 	.border   (vid_border),
 	.pos      (pos_cfg[27:0]),
 	.fb_mode  (video_cfg[9]),
+	.hz60     (video_cfg[11]),     // (0.14) 60 Hz (else 50, locked)
 	.fit      (video_cfg[10]),      // (0.12) the whole picture, scaled to fit (with the frame buffer)
 	.fb_req   (fb_req),
 	.fb_we    (fb_we),

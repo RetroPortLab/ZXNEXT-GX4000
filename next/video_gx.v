@@ -48,7 +48,8 @@ module video_gx
 	// (0.4) the frame buffer: the output at a standard 60 Hz (480p 858 x 525,
 	// 720p 1650 x 750) from a copy of the console's frames in the SRAM,
 	// instead of keeping step with the console (50 Hz)
-	input         fb_mode,
+	input         fb_mode,      // the frame buffer: the output reads the console's frames from SRAM
+	input         hz60,         // (0.14) with it, standard 60 Hz timing (else 50 Hz, locked to the console)
 	input         fit,          // (0.12) 720p through the frame buffer: the whole picture scaled to fit, its shape kept
 	output        fb_req,       // (clk_sys) a word to write or read, held until fb_ack
 	output        fb_we,
@@ -253,7 +254,9 @@ wire [10:0] H_ACT = m720 ? 11'd1280 : 11'd720;
 // lines (288 console lines), 858-clock lines (CEA's 864, 0.7 % off: the
 // console's line is two of them), syncs at CEA's places.
 reg         m576 = 0;
-reg         fbm_v = 0;                // (0.4) the frame buffer: standard 60 Hz timing
+reg         fbm_v = 0;                // (0.4) standard 60 Hz timing (the frame buffer's)
+reg         fbp_v = 0;                // (0.14) the frame buffer's read path (also at 50 Hz, for fit)
+reg   [1:0] fbp_vs = 0;
 reg   [1:0] fbm_vs = 0;
 wire [10:0] H_SS  = m720 ? (fbm_v ? 11'd1390 : 11'd1328) : m576 ? 11'd732 : 11'd736;
 wire [10:0] H_SE  = m720 ? (fbm_v ? 11'd1430 : 11'd1368) : m576 ? 11'd796 : 11'd798;
@@ -329,7 +332,7 @@ reg  [27:0] pos_v = 0, pos_v1 = 0;
 always @(posedge clk_vid) begin pos_v1 <= pos; pos_v <= pos_v1; end
 // (0.12) fit: a picture taller than 240 lines fills the 720 (top 0)
 reg        fit_s = 0, fitv = 0;
-wire       fitm = fit_s & fbm_v & m720;
+wire       fitm = fit_s & fbp_v & m720;   // (0.14: at 50 Hz too)
 always @(posedge clk_vid) begin fit_s <= fit; fitv <= fitm && picl_s > 10'd240; end
 wire [9:0] top    = (fitv ? 10'd0 : top_w[10:1]) + {{3{pos_v[13]}}, pos_v[13:7]};
 wire [9:0] k      = m720 ? 10'd3 : 10'd2;
@@ -337,8 +340,10 @@ wire [9:0] k      = m720 ? 10'd3 : 10'd2;
 always @(posedge clk_vid) begin
 	m720_s   <= {m720_s[0], mode720};
 	m720     <= m720_s[1];
-	fbm_vs   <= {fbm_vs[0], fb_mode & ~rgb15k};
+	fbm_vs   <= {fbm_vs[0], fb_mode & hz60 & ~rgb15k};
 	fbm_v    <= fbm_vs[1];
+	fbp_vs   <= {fbp_vs[0], fb_mode & ~rgb15k};
+	fbp_v    <= fbp_vs[1];
 	m576     <= !m720 && !rgb15k && pal576 && n_cur > 10'd280 && !fbm_v;
 	sync_s   <= {sync_s[1:0], sync_t};
 	t_nom    <= v_tot * H_TOT;
