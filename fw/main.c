@@ -53,7 +53,7 @@ static uint8_t sharp;            // 720p: whole pixels
 static uint8_t scanlines;
 static uint8_t cblend;           // composite blend (each pixel with the one before)
 static uint8_t fbuf;             // (0.4) 60 Hz through the frame buffer (else 50 Hz, in step with the console)
-static uint8_t fit;              // (0.12) the whole picture: 720p scaled to fit (through the frame buffer, at 50 or 60 Hz); 15 kHz RGB all of it
+static uint8_t fit = 1;            // (0.12) the whole picture: 720p scaled to fit (through the frame buffer, at 50 or 60 Hz); 15 kHz RGB all of it
 static uint8_t vga_mode;         // VGA connector: 0 as the Next is set up, 1 31 kHz, 2 15 kHz RGB
 static int8_t  next_rgb = -1;    // the Next's config.ini: 1 scandoubler=0 (RGB), 0 VGA, -1 not found
 static uint8_t ay_layout;        // the AY's voices: 0 ABC, 1 ACB, 2 all in the middle
