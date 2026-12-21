@@ -372,12 +372,19 @@ always @(posedge clk) begin
 			3'd1: begin
 				if (dch == 2'd3) dst <= 0;
 				else if (!dma_en[dch]) dch <= dch + 1'd1;
-				else if (pause_n[dch] != 0) begin
+				// (0.10) PAUSE n: the next instruction runs n x (prescaler + 1)
+				// lines after the PAUSE's own line, so the pause's last line
+				// runs it (0.9 waited one line more: Sonic's title, which
+				// splits the screen every 8 lines from a DMA PAUSE 7 / INT
+				// loop, got its split every 9 and showed rows from the
+				// wrong place)
+				else if (pause_n[dch] != 0 && !(pre_n[dch] == 0 && pause_n[dch] == 12'd1)) begin
 					if (pre_n[dch] == 0) begin pre_n[dch] <= ppr[dch]; pause_n[dch] <= pause_n[dch] - 1'd1; end
 					else pre_n[dch] <= pre_n[dch] - 1'd1;
 					dch <= dch + 1'd1;
 				end
 				else begin
+					pause_n[dch] <= 0;
 					dma_rd   <= 1;
 					dma_addr <= sar[dch][15:1];
 					dst      <= 3'd2;
