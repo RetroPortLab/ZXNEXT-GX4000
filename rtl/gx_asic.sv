@@ -278,7 +278,7 @@ always @(posedge clk) begin
 			endcase
 			2'd1: dout <= A[0] ? {4'h0, pal_g[A[5:1]]} : {pal_r[A[5:1]], pal_b[A[5:1]]};
 			2'd2: dout <= (A[9:3] == 7'd1) ? {2'b00, adc[A[2:0] * 6 +: 6]} : 8'hFF;
-			default: dout <= (A[9:0] == 10'h00F) ? {rast_int, dma_int[0], dma_int[1], dma_int[2], 1'b0, dma_en} : 8'hFF;
+			default: dout <= (A[9:0] == 10'h00F) ? {rast_ack, dma_int[0], dma_int[1], dma_int[2], 1'b0, dma_en} : 8'hFF;
 		endcase
 	end
 	else dout <= 8'hFF;
@@ -286,6 +286,11 @@ end
 // (the vector, IM 2: [2:1] 00 DMA channel 2, 01 channel 1, 10 channel 0,
 // 11 the raster interrupt; the raster first, then 2, 1, 0)
 reg  [1:0] ack_src = 2'd3;
+// (0.13) DCSR bit 7: the last interrupt acknowledged was the raster one (PRI's
+// or the 52-line one); a DMA one clears it.  Handlers read it to tell the
+// two apart (World of Sports: 0.12 and before read 0 and never scanned the
+// pads).  As MAME.
+reg        rast_ack = 0;
 assign dout_en = ack | (mem_rd & map_asic);
 
 // ------------------------------------------------------------------ the line: counters, raster interrupt, split
@@ -322,6 +327,7 @@ end
 always @(posedge clk) begin
 	if (ack_p) begin
 		ack_src  <= rast_int ? 2'd3 : dma_int[2] ? 2'd0 : dma_int[1] ? 2'd1 : dma_int[0] ? 2'd2 : 2'd3;
+		rast_ack <= rast_int | ~|dma_int;
 	end
 end
 assign int_n = ~(rast_int | |dma_int) & (pri == 0 ? ga_int_n : 1'b1);

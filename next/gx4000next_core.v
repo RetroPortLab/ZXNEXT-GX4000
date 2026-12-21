@@ -87,7 +87,8 @@ module gx4000next_core
 	output        vid_hbl, vid_vbl,
 	output        vid_hs, vid_vs,
 	output        vid_blank,     // paused: no picture
-	output        vid_border,    // the border shown (video_gx frames the picture with it)
+	output        vid_border,
+	input         fit_win,       // (0.13) Picture > Size: fit (the window: the whole screen)    // the border shown (video_gx frames the picture with it)
 	input         locked_sys,
 	input   [9:0] vid_lines,
 	output        io_osd,
@@ -393,6 +394,8 @@ gx4000 console
 	.unlocked (unlocked)
 );
 
+wire gun_target, gun_sensor;
+wire gun_draw = gun_en & gun_target & (gun_size != 2'd3);   // (crosshair "none": not drawn)
 // ------------------------------------------------------------------ video out
 // Two hi-res pixels make one (a mode 1 pixel, 8 MHz): their mean, so mode 2
 // is kept as a blend.  The picture window: the screen alone (320 pixels,
@@ -407,6 +410,9 @@ reg  [10:0] ink_x0 = 11'd160, ink_x0n = 11'd160;
 reg         ink_seen = 0, ink_pd = 0;
 reg   [8:0] lcnt = 0, ink_y0 = 9'd40, ink_y1 = 9'd239, ink_y0n = 0, ink_y1n = 0;
 reg         line_ink = 0, vs_d = 0, hs_d = 0;
+// (0.13) for Picture > Size: fit, the window is the whole screen: its
+// leftmost and rightmost ink pixels over the last frame
+reg  [10:0] ink_x1n = 0, fx0n = 11'h7FF, fx1n = 0, fx0 = 11'd160, fx1 = 11'd799;
 always @(posedge clk_sys) begin
 	ce8 <= 0;
 	if (ce_16) begin
@@ -415,10 +421,13 @@ always @(posedge clk_sys) begin
 		vs_d   <= c_vs;
 		hcnt   <= (c_hs & ~hs_d) ? 11'd0 : (hcnt == 11'd2047 ? hcnt : hcnt + 1'd1);
 		if (pix_ink & ~ink_pd & ~line_ink) begin ink_x0n <= hcnt; line_ink <= 1; end
+		if (pix_ink) ink_x1n <= hcnt;
 		if (c_hs & ~hs_d) begin
 			lcnt <= (lcnt == 9'd511) ? lcnt : lcnt + 1'd1;
 			if (line_ink) begin
 				ink_x0 <= ink_x0n;
+				if (ink_x0n < fx0n) fx0n <= ink_x0n;
+				if (ink_x1n > fx1n) fx1n <= ink_x1n;
 				if (!ink_seen) ink_y0n <= lcnt;
 				ink_y1n  <= lcnt;
 				ink_seen <= 1;
@@ -427,15 +436,17 @@ always @(posedge clk_sys) begin
 		end
 		if (c_vs & ~vs_d) begin
 			lcnt <= 0;
-			if (ink_seen) begin ink_y0 <= ink_y0n; ink_y1 <= ink_y1n; end
+			if (ink_seen) begin ink_y0 <= ink_y0n; ink_y1 <= ink_y1n; fx0 <= fx0n; fx1 <= fx1n; end
+			fx0n <= 11'h7FF; fx1n <= 0;
 			ink_seen <= 0;
 		end
 		ph2 <= ~ph2;
 		if (!ph2) p0 <= rgb;
 		else begin
-			rs <= {1'b0, p0[11:8]} + {1'b0, rgb[11:8]};
-			gs <= {1'b0, p0[7:4]}  + {1'b0, rgb[7:4]};
-			bs <= {1'b0, p0[3:0]}  + {1'b0, rgb[3:0]};
+			// (0.13) the light gun's crosshair, white (it was never drawn)
+			rs <= gun_draw ? 5'd30 : {1'b0, p0[11:8]} + {1'b0, rgb[11:8]};
+			gs <= gun_draw ? 5'd30 : {1'b0, p0[7:4]}  + {1'b0, rgb[7:4]};
+			bs <= gun_draw ? 5'd30 : {1'b0, p0[3:0]}  + {1'b0, rgb[3:0]};
 			ce8 <= 1;
 		end
 	end
@@ -445,8 +456,14 @@ assign vid_r = {rs, rs[4]};
 assign vid_g = {gs, gs[4]};
 assign vid_b = {bs, bs[4]};
 assign vid_ce = ce8;
-wire [10:0] wx0 = show_border ? ink_x0 - 11'd26 : ink_x0;
-wire [10:0] wx1 = show_border ? ink_x0 + 11'd668 : ink_x0 + 11'd640;
+// (0.13) fit: from the frame's first ink pixel to its last (at most 448
+// pixels, the frame buffer's line); else 320 from the line's first
+wire [10:0] fwr = fx1 - fx0 + 11'd2;
+wire [10:0] fwm = show_border ? 11'd844 : 11'd896;
+wire [10:0] fw  = fx1 < fx0 ? 11'd640 : fwr > fwm ? fwm : fwr;
+wire [10:0] wx0 = fit_win ? (show_border ? fx0 - 11'd26 : fx0) : show_border ? ink_x0 - 11'd26 : ink_x0;
+wire [10:0] wx1 = fit_win ? (show_border ? fx0 + fw + 11'd26 : fx0 + fw)
+                          : show_border ? ink_x0 + 11'd668 : ink_x0 + 11'd640;
 wire  [8:0] wy0 = show_border ? ink_y0 - 9'd20 : ink_y0;
 wire  [8:0] wy1 = show_border ? ink_y1 + 9'd20 : ink_y1;
 reg         hbl_r = 1, vbl_r = 1;
@@ -462,7 +479,6 @@ assign vid_border = show_border;
 
 // the light gun: the mouse aims it (MiSTer's lightgun.sv), its left button
 // is the trigger; the crosshair is drawn on the picture
-wire gun_target, gun_sensor;
 lightgun lightgun
 (
 	.CLK         (clk_sys),

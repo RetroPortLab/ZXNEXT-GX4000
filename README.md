@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.13: World of Sports starts: the console now tells a game which kind of interrupt it is handling, as the real one does. **Picture > Size: fit whole picture** now shows the full width too (Crazy Cars 2's logo is complete). The light gun's crosshair is drawn. New default controls: player 1 on the right-hand port, A is Fire 1, B is Fire 2, and no buttons for pause or reset.
 - 0.12: new **Picture > Size: fit whole picture** at 720p: games that use the whole screen (Crazy Cars 2's logo, Sonic) are shown complete, scaled to fit and kept in shape. It uses the frame buffer, so the picture runs at 60 Hz.
 - 0.11: smooth up-and-down scrolling: the Plus's fine vertical scroll tore the picture every 8 lines (Sonic jumping, Navy Seals' ladders).
 - 0.10: Sonic the Hedgehog's title screen and its vertical scrolling are right: the console's DMA pauses were a line too long, which put Sonic's screen splits in the wrong place. DMA sound runs at its proper speed too.
@@ -39,9 +40,9 @@ Default buttons:
 |---|---|
 | A | Fire 1 |
 | B | Fire 2 |
-| Start | Pause |
-| Z | Reset |
-| C, X, Y, Mode | nothing (give them an action on the Controls page) |
+| C, X, Y, Z, Start, Mode | nothing (give them Pause or Reset on the Controls page) |
+
+Player 1 is the right-hand joystick port by default (**Controls > Player 1** changes it).
 
 To give an action a different button, open **Controls**, choose the action, press Enter, then press the pad button you want. **Default buttons** puts them all back.
 

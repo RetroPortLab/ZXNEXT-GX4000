@@ -32,7 +32,7 @@ static uint8_t gun_size;         // its crosshair: 0 small, 1 medium, 2 big, 3 n
 static uint8_t analog;           // the analogue joystick (player 1's d-pad or the mouse)
 static uint8_t pause_menu;       // the game stands still while the menu is open
 static uint8_t mdpad = 1;        // Mega Drive pads
-static uint8_t joyswap;          // player 1 on the right-hand port
+static uint8_t joyswap = 1;      // player 1 on the right-hand port (0.13: the default)
 // the picture's position, -50..+50 each, kept as 0..100 (50: the middle)
 static uint8_t pos[4] = { 50, 50, 50, 50 };   // HDMI left-right, up-down, RGB left-right, up-down
 // the keyboard's controls (input.h's KM_ order): player 1 up, down, left,
@@ -44,8 +44,8 @@ static uint16_t keys[KM_COUNT];
 // the pad buttons' jobs, in the order B C Z Y X A Start Mode
 enum { J_NONE, J_FIRE1, J_FIRE2, J_PAUSE, J_UNUSED4, J_RESET, JOBS };
 // (NEXT7800's layout, Tyke's) A fire 1, B fire 2, Start pause, Z reset
-static const uint8_t job_default[8] = { J_FIRE2, J_NONE, J_RESET, J_NONE, J_NONE, J_FIRE1, J_PAUSE, J_NONE };
-static uint8_t job[8] = { J_FIRE2, J_NONE, J_RESET, J_NONE, J_NONE, J_FIRE1, J_PAUSE, J_NONE };
+static const uint8_t job_default[8] = { J_FIRE2, J_NONE, J_NONE, J_NONE, J_NONE, J_FIRE1, J_NONE, J_NONE };
+static uint8_t job[8] = { J_FIRE2, J_NONE, J_NONE, J_NONE, J_NONE, J_FIRE1, J_NONE, J_NONE };
 static uint8_t hdmi720 = 1;      // a new install starts at 720p (0.3: 0.1-0.2 started at 576p; no signal on the KOORUI once a game ran, likely that)
 static uint8_t pal576;
 static uint8_t aspect43 = 1;     // 720p: 4:3 (896 wide) or 1024

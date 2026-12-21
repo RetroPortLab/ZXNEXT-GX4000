@@ -189,6 +189,7 @@ gx4000next_core core
 	.vid_vs      (vid_vs),
 	.vid_blank   (vid_blank),
 	.vid_border  (vid_border),
+	.fit_win     (video_cfg[10] & sel720),
 	.locked_sys  (locked_sys),
 	.vid_lines   (dbg_md_lines),
 	.io_osd      (io_osd),
