@@ -4,6 +4,7 @@ The Amstrad GX4000 games console for the ZX Spectrum Next (KS3).
 
 ## What's new
 
+- 0.11: smooth up-and-down scrolling: the Plus's fine vertical scroll tore the picture every 8 lines (Sonic jumping, Navy Seals' ladders).
 - 0.10: Sonic the Hedgehog's title screen and its vertical scrolling are right: the console's DMA pauses were a line too long, which put Sonic's screen splits in the wrong place. DMA sound runs at its proper speed too.
 - 0.9: Robocop 2 now shows its title screen, and Sonic the Hedgehog starts its intro instead of the service menu: the console read every button as held after some games' music.
 - 0.8: ready for core updates: the core now carries its version number where the Next's firmware can read it. With a future Next firmware update the Next can tell when the core on your SD card is newer than the installed one and offer to update it. The cores-screen picture is tidier too: no white patch inside the pad's cable.

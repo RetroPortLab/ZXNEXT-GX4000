@@ -126,6 +126,7 @@ UM6845R CRTC
 	.nCLKEN(cclk_en_p),
 	.nRESET(~reset),
 	.CRTC_TYPE(1'b1),            // (the Plus's is type 3; MiSTer's type 1 is the nearest)
+	.VSCROLL(vscroll),
 	.ENABLE(io_rd | io_wr),
 	.nCS(A[14]),
 	.R_nW(A[9]),

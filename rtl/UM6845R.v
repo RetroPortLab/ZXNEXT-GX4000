@@ -46,6 +46,7 @@ module UM6845R
 	output     [4:0] RA,
 
 	// NEXTGX4000: the Plus ASIC's needs
+	input      [2:0] VSCROLL,     // (NEXTGX4000 0.11) the Plus's vertical soft scroll (SSCR D6-D4)
 	input            SPLIT,       // load SPLIT_ADDR as the address at the next line's start (split screen)
 	input     [13:0] SPLIT_ADDR,
 	input            LPSTB,       // light pen strobe (a rising edge latches MA into R16/R17)
@@ -226,9 +227,19 @@ always @(posedge CLOCK) begin
 	end
 end
 
-wire CRTC1_reload =  CRTC_TYPE & (frame_new | (~line_last & !row & !hcc_next)); //CRTC1 reloads addr on every line of 1st row
+wire [4:0] line_s     = line + {2'b00, VSCROLL};
+// (0.11) row 0's reload stops at the scrolled last line too (see below)
+wire CRTC1_reload =  CRTC_TYPE & (frame_new | ((in_adj ? ~line_last : (line_s < R9_v_max_line)) & !row & !hcc_next)); //CRTC1 reloads addr on every line of 1st row
 wire CRTC0_reload = ~CRTC_TYPE & frame_new;
-wire row_addr_save = hcc == R1_h_displayed && (CRTC_TYPE ? line_last : line_last_r);
+// (NEXTGX4000 0.11) the Plus's vertical soft scroll: RA is the raster count
+// plus SSCR's D6-D4 (Arnold V: "compared against R9 to decide when MA
+// advances to the next character line"), so the row's start address moves
+// on at the line whose scrolled RA is R9, (7 - scroll) lines into the row,
+// and the lines after it show the next row from RA 0.  0.10 only added the
+// scroll to the address bits, so each row wrapped onto its own top lines:
+// a vertical scroll (Sonic jumping, Navy Seals' ladders) tore every row.
+wire       line_last_s = in_adj ? (CRTC_TYPE ? line_last : line_last_r) : (line_s == R9_v_max_line);
+wire row_addr_save = hcc == R1_h_displayed && line_last_s;
 
 // address
 reg  [13:0] row_addr;   // saved pointer
