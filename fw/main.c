@@ -25,7 +25,7 @@ static int home_card;            // the card with /gx4000: the default drive
 
 // ------------------------------------------------------------ settings
 static char game[PATH_LEN];      // the cartridge (its path)
-static uint8_t border = 1;       // the border shown round the picture
+static uint8_t border = 0;       // the border shown round the picture (0.15: hidden by default)
 static uint8_t gun;              // the Trojan Light Phazer (aimed with the mouse)
 static uint8_t gun_tune = 2;     // the light gun's aim, 0-7 (shown as -2..+5)
 static uint8_t gun_size;         // its crosshair: 0 small, 1 medium, 2 big, 3 none
